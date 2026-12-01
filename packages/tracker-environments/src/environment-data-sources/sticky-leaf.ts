@@ -7,14 +7,17 @@ const stickyLeafDataSource = () => {
     return;
   }
   try {
-    const name = window["$sl"]?.cartReview?.form?.name;
-    const transactionId = `${name} - ${new Date()}`;
-    const value = document.getElementById("total")?.innerText;
+    const form = window["$sl"]?.cartReview?.form;
+    const total = document.getElementById("total");
+    // No review form or no total: there is no order on this page to read, so nothing is sent. These
+    // lookups used to throw into the catch below; made null-safe, they sent a transaction called
+    // "undefined - <date>" with a NaN total instead.
+    if (!form || !total) return;
 
     observable.notify({
       transactionEvent: {
-        id: transactionId,
-        total: parseFloat(value?.replace(/^\D+/g, "") ?? ""),
+        id: `${form.name} - ${new Date()}`,
+        total: parseFloat(total.innerText.replace(/^\D+/g, "")),
         tax: 0,
         shipping: 0,
         city: "N/A",

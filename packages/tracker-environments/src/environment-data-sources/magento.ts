@@ -2,7 +2,7 @@ import logger from "@mediajel/tracker-core/logger";
 import observable from "@mediajel/tracker-core/utils/create-events-observable";
 
 import { isTrackerLoaded } from "@mediajel/tracker-core/sources/utils/is-tracker-loaded";
-import { queryEl, queryText } from "@mediajel/tracker-core/utils/safe-dom";
+import { queryEl } from "@mediajel/tracker-core/utils/safe-dom";
 import { runOncePerPageLoad } from "@mediajel/tracker-core/sources/utils/trans-deduplicator";
 import { xhrResponseSource } from "@mediajel/tracker-core/sources/xhr-response-source";
 import { EnvironmentEvents, TransactionCartItem } from "@mediajel/tracker-core/types";
@@ -156,10 +156,13 @@ const magentoDataSource = () => {
         const retrievedObject = JSON.parse(storedData ?? "null");
         const productsList = retrievedObject && retrievedObject.items;
 
-        const checkoutSuccessElement = queryEl(".checkout-success");
-        // Scope the order-number lookup to the success container; never fall back to a
-        // page-wide <span> search (queryText defaults root to document on undefined).
-        const orderNumber = checkoutSuccessElement ? queryText("span", "", checkoutSuccessElement) : "";
+        // The order number is the first <span> inside .checkout-success (never a page-wide <span>
+        // search). Without it there is no order on this page to identify, so nothing is sent: the
+        // lookup used to throw into the catch below, and a null-safe one sent the stored cart under
+        // an empty id instead.
+        const orderNumberElement = queryEl(".checkout-success")?.querySelector("span");
+        if (!orderNumberElement) throw new Error("Magento success page without an order number");
+        const orderNumber = orderNumberElement.textContent?.trim() ?? "";
 
         observable.notify({
           transactionEvent: {

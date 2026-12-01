@@ -20,13 +20,16 @@ const leaflyDataSource = () => {
 
     pollForElement(elements, () => {
       if (window.location.href.includes("/order-status")) {
-        var id = queryText("div.jsx-1636262898.content.open p.font-bold.mt-md").match(/#(\d+)/)?.[1] ?? "N/A";
+        const orderNumber = queryText("div.jsx-1636262898.content.open p.font-bold.mt-md").match(/#(\d+)/)?.[1];
+        // No order number in the text: not an order this page can identify, so nothing is sent. The
+        // lookup used to throw here; a fallback id would file every such order under the same one.
+        if (!orderNumber) return;
         var total = queryText(".price .font-bold.text-md").replace("$", "");
 
         isTrackerLoaded(() => {
           observable.notify({
             transactionEvent: {
-              id: id.toString(),
+              id: orderNumber,
               total: parseFloat(total) || 0,
               tax: 0,
               shipping: 0,
