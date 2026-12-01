@@ -33,11 +33,29 @@ const processTags = (tags: Array<{ tag: string; type: string }>, placeholders: R
 };
 
 const withRegisterThirdPartyTagsExtension = (snowplow: SnowplowTracker) => {
-  if (!snowplow.ecommerce) return snowplow;
-  const { trackTransaction, trackAddToCart, trackRemoveFromCart } = snowplow.ecommerce;
-  const { trackSignup } = snowplow;
+  const { trackSignup, ecommerce } = snowplow;
 
-  snowplow.ecommerce!.trackTransaction = (input) => {
+  // Sign-ups first, and whether or not there is an ecommerce handler: event=signup and
+  // event=impression tags have none, and returning early on that kept their onSignup tags from firing.
+  snowplow.trackSignup = (input) => {
+    trackSignup(input);
+    processTags(thirdPartyTags.onSignup ?? [], {
+      "{signup_firstName}": input?.firstName || "null",
+      "{signup_lastName}": input?.lastName || "null",
+      "{signup_uuid}": input?.uuid || "null",
+      "{signup_email}": input?.emailAddress || "null",
+      "{signup_address}": input?.address || "null",
+      "{signup_city}": input?.city || "null",
+      "{signup_state}": input?.state || "null",
+      "{signup_phone}": input?.phoneNumber || "null",
+      "{signup_advertiser}": input?.advertiser || "null",
+    });
+  };
+
+  if (!ecommerce) return snowplow;
+  const { trackTransaction, trackAddToCart, trackRemoveFromCart } = ecommerce;
+
+  ecommerce.trackTransaction = (input) => {
     trackTransaction(input);
     processTags(thirdPartyTags.onTransaction ?? [], {
       "{transaction_id}": input?.id?.toString() || "null",
@@ -52,7 +70,7 @@ const withRegisterThirdPartyTagsExtension = (snowplow: SnowplowTracker) => {
     });
   };
 
-  snowplow.ecommerce!.trackAddToCart = (input) => {
+  ecommerce.trackAddToCart = (input) => {
     trackAddToCart(input);
     processTags(thirdPartyTags.onAddToCart ?? [], {
       "{cart_id}": input?.sku || "null",
@@ -65,7 +83,7 @@ const withRegisterThirdPartyTagsExtension = (snowplow: SnowplowTracker) => {
     });
   };
 
-  snowplow.ecommerce!.trackRemoveFromCart = (input) => {
+  ecommerce.trackRemoveFromCart = (input) => {
     trackRemoveFromCart(input);
     processTags(thirdPartyTags.onRemoveFromCart ?? [], {
       "{cart_id}": input?.sku || "null",
@@ -75,21 +93,6 @@ const withRegisterThirdPartyTagsExtension = (snowplow: SnowplowTracker) => {
       "{cart_quantity}": input?.quantity?.toString() || "0",
       "{cart_currency}": input?.currency || "null",
       "{cart_userId}": input?.userId?.toString() || "null",
-    });
-  };
-
-  snowplow.trackSignup = (input) => {
-    trackSignup(input);
-    processTags(thirdPartyTags.onSignup ?? [], {
-      "{signup_firstName}": input?.firstName || "null",
-      "{signup_lastName}": input?.lastName || "null",
-      "{signup_uuid}": input?.uuid || "null",
-      "{signup_email}": input?.emailAddress || "null",
-      "{signup_address}": input?.address || "null",
-      "{signup_city}": input?.city || "null",
-      "{signup_state}": input?.state || "null",
-      "{signup_phone}": input?.phoneNumber || "null",
-      "{signup_advertiser}": input?.advertiser || "null",
     });
   };
 
