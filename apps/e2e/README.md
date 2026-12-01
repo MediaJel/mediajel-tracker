@@ -12,7 +12,7 @@ actually received.
 
 ```sh
 bun run micro:up                                           # from the repo root; Snowplow Micro on :9090
-COLLECTOR_URL=http://localhost:4330 bun x turbo run build --filter=mediajel-tracker
+COLLECTOR_URL=http://localhost:4330 TEST_COLLECTOR_URL=http://localhost:4330 bun x turbo run build --filter=mediajel-tracker
 bun x turbo run e2e --filter=@mediajel/e2e
 bun run micro:down
 ```

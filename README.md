@@ -112,8 +112,10 @@ mediajel-tracker/
 > **Note:** `bunfig.toml` pins the **hoisted** node-modules linker. Bun's default isolated linker
 > breaks Parcel's plugin resolution, so do not change it.
 
-An optional root `.env` (collector URLs and AWS deploy credentials) is needed only for deploying the
-tag to staging/prod — ask the team for it. Local development does **not** require it.
+A tag build refuses to run without `COLLECTOR_URL` and `TEST_COLLECTOR_URL` (see
+[Deployment](#deployment)). `bun run dev` sets both to the training site's own origin, so local
+development needs no `.env`; to build the tag on its own, set them yourself, e.g. to Micro's rig:
+`COLLECTOR_URL=http://localhost:4330 TEST_COLLECTOR_URL=http://localhost:4330 bun run tracker:build`.
 
 ## Getting started
 
@@ -219,7 +221,7 @@ is the `QueryStringParams` type in
 | `mediajelAppId` | — | — | Legacy alias for `appId`. |
 | `environment` | — | `production` | Platform integration(s) to load. Comma-separate for multiple, e.g. `jane,training`. |
 | `event` | — | — | `impression` \| `transaction` \| `signup`. Omit for pageview-only. |
-| `test` | — | — | `test=true` routes events to the **staging** collector instead of production. |
+| `test` | — | — | `test=true` routes events to the **test** collector (`TEST_COLLECTOR_URL`; the staging collector) instead of production. Any non-empty value counts, `test=false` included. |
 | `version` | — | `1` | Snowplow tracker version (`1` or `2`). |
 
 Supported `environment` values come from `packages/tracker-environments` and include `jane`,
@@ -329,7 +331,7 @@ Fire third-party audience beacons alongside tracking:
 
 Define `window.overrides` **before** the tag loads to override context values per `appId` (e.g. a
 custom `collector` or `logs`). The collector itself defaults from the `COLLECTOR_URL`
-env var baked at build time.
+env var (`TEST_COLLECTOR_URL` for a tag loaded with `test`), both baked in at build time.
 
 ```html
 <script>
@@ -483,13 +485,22 @@ Tracked follow-ups (not yet implemented):
 
 ## Deployment
 
-The tag builds with Parcel to `apps/tracker/dist/` and is published to S3 / CloudFront via the
-`predeploy` / `postdeploy` hooks (which read the root `.env`). It is served at `tags.cnna.io`
-(production) and a staging host configured via `.env`. CI/CD lives in `.circleci/` and `.github/`.
+CircleCI builds the tag with Parcel to `apps/tracker/dist/` and syncs it to S3 behind CloudFront:
+`staging` deploys through the `STAGING` context, `main` through `PRODUCTION` (served at
+`tags.cnna.io`). Both deploys wait for the `e2e-signals` job, which builds the tag and checks what
+reaches a real Snowplow Micro.
 
-```bash
-cd apps/tracker && bun run deploy   # requires .env
-```
+The collectors are inlined into the bundle at build time, so each context must define them; the
+build stops with an error naming any that is missing (`apps/tracker/scripts/build-env.mjs`):
+
+| Variable | `PRODUCTION` | `STAGING` |
+|---|---|---|
+| `COLLECTOR_URL` | `//collector-azsx401.dmp.cnna.io` | `//collector.dmp.mediajel.ninja` |
+| `TEST_COLLECTOR_URL` (tags loaded with `test`) | `//collector.dmp.mediajel.ninja` | `//collector.dmp.mediajel.ninja` |
+| `FRICTIONLESS_CUSTOMTAG_URL` (only warns if unset) | `https://test-custom-tags.cnna.io` (what the live tag uses) | the same, unless staging has its own bucket |
+
+`main` also uploads the generated environments file, which reads `AWS_REGION_PROD`,
+`AWS_ACCESS_KEY_ID_PROD`, `AWS_SECRET_ACCESS_KEY_PROD` and `BUCKET_GENERATE_ENVIRONMENTS_PROD`.
 
 ## Tech stack
 

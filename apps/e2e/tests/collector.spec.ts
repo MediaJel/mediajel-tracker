@@ -8,7 +8,8 @@ import { RIG_URL } from "../playwright.config";
 /**
  * The regression this whole suite exists for.
  *
- * `get-context.ts` resolves `collector: process.env.COLLECTOR_URL || ""`. Parcel inlines that at
+ * `get-context.ts` resolves `collector: process.env.COLLECTOR_URL || ""` (TEST_COLLECTOR_URL for a
+ * tag loaded with `test`). Parcel inlines that at
  * build time, so when turbo's strict env mode dropped COLLECTOR_URL in CI (fixed in b8b29f56), the
  * tag shipped with an empty collector: it loaded, threw nothing, logged nothing unusual, and posted
  * every event into the void. Staging ran that way until somebody noticed events had stopped.
@@ -37,7 +38,7 @@ test.describe("the collector the build baked in", () => {
     expect(
       bundle.includes(RIG_URL),
       `The tag at ${TAG_BUNDLE} does not contain ${RIG_URL}.\n` +
-        `Build it with that collector first:  COLLECTOR_URL=${RIG_URL} bun x turbo run build --filter=mediajel-tracker`,
+        `Build it with that collector first:  COLLECTOR_URL=${RIG_URL} TEST_COLLECTOR_URL=${RIG_URL} bun x turbo run build --filter=mediajel-tracker`,
     ).toBe(true);
 
     // The shapes an unset COLLECTOR_URL leaves behind. `|| ""` means the tag still builds and still

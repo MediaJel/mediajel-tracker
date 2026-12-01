@@ -13,6 +13,7 @@ import { checkBuildEnv } from "../scripts/build-env.mjs";
 
 const OK = {
   COLLECTOR_URL: "//collector-azsx401.dmp.cnna.io",
+  TEST_COLLECTOR_URL: "//collector.dmp.mediajel.ninja",
   FRICTIONLESS_CUSTOMTAG_URL: "https://test-custom-tags.cnna.io",
 };
 
@@ -31,30 +32,46 @@ describe("what stops a build", () => {
     expect(errors[0]).toContain("//collector.dmp.mediajel.ninja");
   });
 
-  test("whitespace is not a value", () => {
-    expect(checkBuildEnv({ ...OK, COLLECTOR_URL: "   " }).errors).toHaveLength(1);
-  });
-
-  // `echo "COLLECTOR_URL=${SOME_UNSET_VAR}"` and friends: set, non-empty, and still nothing.
-  test.each(["undefined", "null", "false", "0", '""'])(
-    "the literal %p is a templating accident, not a collector",
-    (value) => {
-      const { errors } = checkBuildEnv({ ...OK, COLLECTOR_URL: value });
-
-      expect(errors).toHaveLength(1);
-      expect(errors[0]).toContain("templating accident");
-    },
-  );
-
-  test("a bare host is rejected — the tag posts to <collector>/analytics/track and needs a scheme", () => {
-    const { errors } = checkBuildEnv({ ...OK, COLLECTOR_URL: "collector-azsx401.dmp.cnna.io" });
+  test("an unset test collector is an error too: test=true traffic would have nowhere to go", () => {
+    const { errors } = checkBuildEnv({ ...OK, TEST_COLLECTOR_URL: undefined });
 
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("not an endpoint");
+    expect(errors[0]).toContain("TEST_COLLECTOR_URL is not set");
+    expect(errors[0]).toContain("TEST_COLLECTOR_URL=//collector.dmp.mediajel.ninja");
   });
 
-  test.each(["//host.example", "http://localhost:4330", "https://host.example"])("%p is accepted", (value) => {
-    expect(checkBuildEnv({ ...OK, COLLECTOR_URL: value }).errors).toEqual([]);
+  test("both unset is two errors, one per variable", () => {
+    const { errors } = checkBuildEnv({ ...OK, COLLECTOR_URL: undefined, TEST_COLLECTOR_URL: undefined });
+
+    expect(errors).toHaveLength(2);
+  });
+
+  describe.each(["COLLECTOR_URL", "TEST_COLLECTOR_URL"])("%s", (name) => {
+    test("whitespace is not a value", () => {
+      expect(checkBuildEnv({ ...OK, [name]: "   " }).errors).toHaveLength(1);
+    });
+
+    // `echo "COLLECTOR_URL=${SOME_UNSET_VAR}"` and friends: set, non-empty, and still nothing.
+    test.each(["undefined", "null", "false", "0", '""'])(
+      "the literal %p is a templating accident, not a collector",
+      (value) => {
+        const { errors } = checkBuildEnv({ ...OK, [name]: value });
+
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("templating accident");
+      },
+    );
+
+    test("a bare host is rejected — the tag posts to <collector>/analytics/track and needs a scheme", () => {
+      const { errors } = checkBuildEnv({ ...OK, [name]: "collector-azsx401.dmp.cnna.io" });
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("not an endpoint");
+    });
+
+    test.each(["//host.example", "http://localhost:4330", "https://host.example"])("%p is accepted", (value) => {
+      expect(checkBuildEnv({ ...OK, [name]: value }).errors).toEqual([]);
+    });
   });
 });
 

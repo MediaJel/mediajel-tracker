@@ -1,7 +1,8 @@
 /**
  * What a tag build must be told before it is allowed to produce a bundle.
  *
- * The tag resolves its collector at BUILD time — `process.env.COLLECTOR_URL || ""` in
+ * The tag resolves its collector at BUILD time —
+ * `(params.test ? process.env.TEST_COLLECTOR_URL : process.env.COLLECTOR_URL) || ""` in
  * packages/tracker-core/src/utils/get-context.ts, which Parcel inlines. The `|| ""` is the problem
  * this file exists for: an unset variable does not fail anything. It produces a tag that loads
  * normally, throws nothing, logs nothing unusual, and posts every event to `http://analytics/track`
@@ -22,34 +23,59 @@ const looksLikeAnEndpoint = (value) => /^(https?:)?\/\/[^/\s]+/.test(value);
 const NOT_A_VALUE = new Set(["undefined", "null", "false", "0", '""', "''"]);
 
 /**
+ * The collectors baked into every build, what each is for, and its value in each CircleCI context,
+ * so an error can say exactly what to set and where.
+ */
+const COLLECTORS = [
+  {
+    name: "COLLECTOR_URL",
+    why:
+      "It is the only thing that tells the built tag where to send events, and an unset one\n" +
+      "  does not fail — it ships a tag that posts to http://analytics/track and is never heard\n" +
+      "  from again. Refusing to build rather than hand you that.",
+    production: "//collector-azsx401.dmp.cnna.io",
+    staging: "//collector.dmp.mediajel.ninja",
+  },
+  {
+    name: "TEST_COLLECTOR_URL",
+    why:
+      "It is where a tag loaded with `test` sends its events, which keeps test traffic out of\n" +
+      "  production data. Unset, every test=true tag on a client's site would post to\n" +
+      "  http://analytics/track and vanish. Refusing to build rather than hand you that.",
+    production: "//collector.dmp.mediajel.ninja",
+    staging: "//collector.dmp.mediajel.ninja",
+  },
+];
+
+/** What is wrong with one collector variable, or null when it is usable. */
+const collectorProblem = ({ name, why, production, staging }, env) => {
+  const value = (env[name] ?? "").trim();
+  if (!value) {
+    return (
+      `${name} is not set.\n  ${why}\n` +
+      `    production  ${name}=${production}\n` +
+      `    staging     ${name}=${staging}\n` +
+      "  In CircleCI it belongs in the context the job uses (PRODUCTION or STAGING). Note that\n" +
+      "  MJ_PRODUCTION_COLLECTOR_URL and MJ_STAGING_COLLECTOR_URL are the names the pre-monorepo\n" +
+      "  tag used; this one reads neither."
+    );
+  }
+  if (NOT_A_VALUE.has(value)) {
+    return `${name} is the literal string "${value}", which is a templating accident, not a collector.`;
+  }
+  if (!looksLikeAnEndpoint(value)) {
+    return `${name} is "${value}", which is not an endpoint the tag can post to.\n  Expected //host, http://host or https://host.`;
+  }
+  return null;
+};
+
+/**
  * @param {Record<string, string | undefined>} env
  * @returns {{ errors: string[], warnings: string[] }}
  */
 export const checkBuildEnv = (env) => {
-  const errors = [];
+  const errors = COLLECTORS.map((collector) => collectorProblem(collector, env)).filter(Boolean);
   const warnings = [];
-
-  const collector = (env.COLLECTOR_URL ?? "").trim();
-  if (!collector) {
-    errors.push(
-      "COLLECTOR_URL is not set.\n" +
-        "  It is the only thing that tells the built tag where to send events, and an unset one\n" +
-        "  does not fail — it ships a tag that posts to http://analytics/track and is never heard\n" +
-        "  from again. Refusing to build rather than hand you that.\n" +
-        "    production  COLLECTOR_URL=//collector-azsx401.dmp.cnna.io\n" +
-        "    staging     COLLECTOR_URL=//collector.dmp.mediajel.ninja\n" +
-        "  In CircleCI it belongs in the context the job uses (PRODUCTION or STAGING). Note that\n" +
-        "  MJ_PRODUCTION_COLLECTOR_URL and MJ_STAGING_COLLECTOR_URL are the names the pre-monorepo\n" +
-        "  tag used; this one reads neither.",
-    );
-  } else if (NOT_A_VALUE.has(collector)) {
-    errors.push(`COLLECTOR_URL is the literal string "${collector}", which is a templating accident, not a collector.`);
-  } else if (!looksLikeAnEndpoint(collector)) {
-    errors.push(
-      `COLLECTOR_URL is "${collector}", which is not an endpoint the tag can post to.\n` +
-        "  Expected //host, http://host or https://host.",
-    );
-  }
 
   const customTags = (env.FRICTIONLESS_CUSTOMTAG_URL ?? "").trim();
   if (!customTags) {

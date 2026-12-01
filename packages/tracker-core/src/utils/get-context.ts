@@ -19,7 +19,10 @@ const getContext = (): QueryStringContext => {
     appId: appId || mediajelAppId || "", // Legacy support for old universal tag
     version: version || "1", // tracker version
     environment: params.environment || "production",
-    collector: process.env.COLLECTOR_URL || "",
+    // A tag loaded with `test` sends to the test collector, keeping test traffic out of production
+    // data. Any non-empty value counts (test=false included), as it always has on the live tag. Both
+    // URLs are baked in at build time, and the build refuses to run without them (build-env.mjs).
+    collector: (params.test ? process.env.TEST_COLLECTOR_URL : process.env.COLLECTOR_URL) || "",
     // Regex mainly used to remove the "&amp;" and the '\\"' from the outerHTML
     tag: target.outerHTML.replace(/&amp;/g, "&").replace(/\\"/g, '"'),
   };

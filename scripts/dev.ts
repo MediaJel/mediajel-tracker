@@ -17,8 +17,8 @@ const step = (msg: string) => console.log(`\x1b[36m▸ ${msg}\x1b[0m`);
 const ok = (msg: string) => console.log(`\x1b[32m✓ ${msg}\x1b[0m`);
 const fail = (msg: string) => console.error(`\x1b[31m✗ ${msg}\x1b[0m`);
 
-const sync = (cmd: string[]) =>
-  Bun.spawnSync(cmd, { stdout: "inherit", stderr: "inherit" });
+const sync = (cmd: string[], env: Record<string, string | undefined> = process.env) =>
+  Bun.spawnSync(cmd, { stdout: "inherit", stderr: "inherit", env });
 
 // 1. Schemas — best effort (sync.ts exits 0 even without access to mj-snowplow-management)
 step("Syncing Iglu schemas (best-effort)…");
@@ -53,9 +53,16 @@ if (!ready) {
 }
 ok("Micro ready");
 
-// 4. Build the tag so /tag/* is served by the site's dev server
+// 4. Build the tag so /tag/* is served by the site's dev server. A tag build refuses to run without
+// its collectors (apps/tracker/scripts/build-env.mjs), so both default to the training site's own
+// origin, whose /analytics/track is proxied to Micro. Values already in the environment win.
 step("Building the tag (apps/tracker) for /tag …");
-const tag = sync(["bun", "x", "turbo", "run", "build", "--filter=mediajel-tracker"]);
+const site = `http://localhost:${process.env.PORT ?? 4321}`;
+const tag = sync(["bun", "x", "turbo", "run", "build", "--filter=mediajel-tracker"], {
+  ...process.env,
+  COLLECTOR_URL: process.env.COLLECTOR_URL || site,
+  TEST_COLLECTOR_URL: process.env.TEST_COLLECTOR_URL || site,
+});
 if (tag.exitCode !== 0) {
   fail("tag build failed");
   process.exit(1);
