@@ -22,12 +22,17 @@ const loadAdapters = async (context: QueryStringContext): Promise<void> => {
     withEnsureBasketItemsOrderId,
     withRegisterThirdPartyTagsExtension,
     withSnowplowSegmentsExtension,
-    /** Dynamically add Google Ads plugin/extension */
+    // The ad plugins are imported by their own files, not the extensions index this module already
+    // imports: an import() of a module that is in the bundle anyway is not split, and both plugins
+    // (with the gtag loader) would ship to every page. Each is now a chunk only its plugin= loads.
     plugins.includes("googleAds") &&
-      (await import("@mediajel/tracker-core/snowplow/extensions").then(({ withGoogleAdsExtension }) => withGoogleAdsExtension)),
-    /** Dynamically add Bing Ads plugin/extension */
+      (await import("@mediajel/tracker-core/snowplow/extensions/google-ads").then(
+        ({ default: withGoogleAds }) => withGoogleAds,
+      )),
     plugins.includes("bingAds") &&
-      (await import("@mediajel/tracker-core/snowplow/extensions").then(({ withBingAdsExtension }) => withBingAdsExtension)),
+      (await import("@mediajel/tracker-core/snowplow/extensions/bing-ads").then(
+        ({ default: withBingAds }) => withBingAds,
+      )),
   ]);
 
   window.trackTrans = tracker.ecommerce?.trackTransaction ?? (() => {});

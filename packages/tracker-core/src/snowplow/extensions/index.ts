@@ -1,9 +1,9 @@
 import { SnowplowTracker } from '@mediajel/tracker-core/snowplow/types';
 
 export {default as withSnowplowSegmentsExtension} from './segments';
-export {default as withGoogleAdsExtension} from './google-ads';
-export {default as withBingAdsExtension} from './bing-ads';
 export {default as withDeduplicationExtension} from './deduplicator';
+// The Google Ads and Bing Ads plugins are not re-exported here: apps/tracker imports each from its own
+// file, on demand, so they load as their own chunks only on pages that ask for them.
 
 export const applyExtensions = (
   tracker: SnowplowTracker,
