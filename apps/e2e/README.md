@@ -56,7 +56,7 @@ its schema fails as loudly as a missing event.
 | `platforms.spec.ts` | one case per e-commerce platform, asserting the transaction it extracts |
 | `privacy.spec.ts` | GPC and DNT send **nothing** — each paired with a positive control |
 | `form-pii.spec.ts` | form tracking sends the harmless fields and never the sensitive ones |
-| `multi-tag.spec.ts` | two tags on one page each boot and send their own page view |
+| `multi-tag.spec.ts` | two tags on one page each send every signal **once**, under their own app id: page view, orders a data source finds, and what the page reports through `window.trackTrans`, `trackSignUp` and the cart functions |
 | `schemas.spec.ts` | every Iglu schema the tag names resolves, before anything is sent |
 
 Everything that loads the tag runs twice, once per tracker version (`TRACKER_VERSIONS` in

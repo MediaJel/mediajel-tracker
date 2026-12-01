@@ -11,73 +11,34 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
 import type { SnowplowTracker } from "../src/snowplow/types";
+import { fakePage, fakeTracker, installFakePage, removeFakePage, resetFakePage } from "./support/fake-page";
 
 type Extension = (tracker: SnowplowTracker) => SnowplowTracker;
 
-const storage = new Map<string, string>();
-const fired: string[] = [];
-
-class FakeImage {
-  set src(url: string) {
-    fired.push(url);
-  }
-}
+const fired = fakePage.firedPixels;
+const registerThirdPartyTags = (tags: object) => fakePage.window.registerThirdPartyTags(tags);
 
 let withDeduplicationExtension: Extension;
 let withRegisterThirdPartyTagsExtension: Extension;
-let registerThirdPartyTags: (tags: object) => void;
 
-// bun has no DOM. register-third-party-tags publishes window.registerThirdPartyTags when it is first
-// loaded, so the fake window has to exist before the modules are imported.
+// The fake window has to exist before the modules are imported (see support/fake-page.ts).
 beforeAll(async () => {
-  (globalThis as any).window = {};
-  (globalThis as any).document = { body: { appendChild: () => undefined } };
-  (globalThis as any).localStorage = {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => void storage.set(key, value),
-  };
-  (globalThis as any).Image = FakeImage;
-
+  installFakePage();
   withDeduplicationExtension = (await import("../src/snowplow/extensions/deduplicator")).default;
   withRegisterThirdPartyTagsExtension = (await import("../src/snowplow/extensions/register-third-party-tags")).default;
-  registerThirdPartyTags = (globalThis as any).window.registerThirdPartyTags;
 });
 
-afterAll(() => {
-  for (const name of ["window", "document", "localStorage", "Image"]) delete (globalThis as any)[name];
-});
-
-beforeEach(() => {
-  storage.clear();
-  fired.length = 0;
-  registerThirdPartyTags({});
-});
-
-/** A tracker as the tag builds it; `ecommerce` is undefined on sign-up and impression tags. */
-const fakeTracker = (ecommerce = false) => {
-  const sent: string[] = [];
-  const tracker: any = {
-    context: { appId: "app-1" },
-    initialize: () => undefined,
-    record: () => undefined,
-    trackSignup: (input: any) => sent.push(`sign_up ${input.uuid}`),
-    ecommerce: ecommerce
-      ? {
-          trackTransaction: (input: any) => sent.push(`transaction ${input.id}`),
-          trackAddToCart: (input: any) => sent.push(`add_to_cart ${input.name}`),
-          trackRemoveFromCart: (input: any) => sent.push(`remove_from_cart ${input.name}`),
-        }
-      : undefined,
-  };
-  return { tracker, sent };
-};
+afterAll(removeFakePage);
+beforeEach(resetFakePage);
 
 const SIGNUP = { uuid: "u-1", emailAddress: "someone@example.com" };
 const ON_SIGNUP = { onSignup: [{ type: "image", tag: "https://pixel.example/signup.gif?u={signup_uuid}" }] };
+/** A sign-up or impression tag: the tracker it builds has no ecommerce handler. */
+const signupTag = () => fakeTracker({ ecommerce: false });
 
 describe("de-duplication on a tag without ecommerce", () => {
   test("a repeated sign-up is discarded, a different one is sent", () => {
-    const { tracker, sent } = fakeTracker();
+    const { tracker, sent } = signupTag();
     withDeduplicationExtension(tracker);
 
     tracker.trackSignup(SIGNUP);
@@ -88,10 +49,10 @@ describe("de-duplication on a tag without ecommerce", () => {
   });
 
   test("it is remembered on the next page load, which builds a new tracker", () => {
-    const first = fakeTracker();
+    const first = signupTag();
     withDeduplicationExtension(first.tracker).trackSignup(SIGNUP);
 
-    const reloaded = fakeTracker();
+    const reloaded = signupTag();
     withDeduplicationExtension(reloaded.tracker).trackSignup(SIGNUP);
 
     expect(first.sent).toEqual(["sign_up u-1"]);
@@ -99,14 +60,14 @@ describe("de-duplication on a tag without ecommerce", () => {
   });
 
   test("the tracker comes back without an ecommerce handler, as it went in", () => {
-    const { tracker } = fakeTracker();
+    const { tracker } = signupTag();
     expect(withDeduplicationExtension(tracker).ecommerce).toBeUndefined();
   });
 });
 
 describe("onSignup tags on a tag without ecommerce", () => {
   test("a sign-up fires the tags the site registered, with its values filled in", () => {
-    const { tracker, sent } = fakeTracker();
+    const { tracker, sent } = signupTag();
     withRegisterThirdPartyTagsExtension(tracker);
     registerThirdPartyTags(ON_SIGNUP);
 
@@ -119,7 +80,7 @@ describe("onSignup tags on a tag without ecommerce", () => {
   // The order adapters/index.ts applies them in. The live tag does this too: the partner tag is
   // outside the de-duplication, so it fires on a repeat even though the event is not re-sent.
   test("applied after de-duplication, a repeat sends no event but still fires the tags", () => {
-    const { tracker, sent } = fakeTracker();
+    const { tracker, sent } = signupTag();
     withRegisterThirdPartyTagsExtension(withDeduplicationExtension(tracker));
     registerThirdPartyTags(ON_SIGNUP);
 
@@ -133,7 +94,7 @@ describe("onSignup tags on a tag without ecommerce", () => {
 
 describe("a tag with ecommerce is handled as before", () => {
   test("transactions are de-duplicated by id, sign-ups by uuid and email", () => {
-    const { tracker, sent } = fakeTracker(true);
+    const { tracker, sent } = fakeTracker();
     withDeduplicationExtension(tracker);
     const order = { id: "order-1" };
 
@@ -146,7 +107,7 @@ describe("a tag with ecommerce is handled as before", () => {
   });
 
   test("a transaction fires the onTransaction tags", () => {
-    const { tracker } = fakeTracker(true);
+    const { tracker } = fakeTracker();
     withRegisterThirdPartyTagsExtension(tracker);
     registerThirdPartyTags({
       onTransaction: [{ type: "image", tag: "https://pixel.example/order.gif?id={transaction_id}" }],

@@ -367,7 +367,7 @@ env var (`TEST_COLLECTOR_URL` for a tag loaded with `test`), both baked in at bu
 ## Runtime `window.*` API
 
 Once loaded, the tag attaches helpers for firing events from your own code
-([`adapters/index.ts`](apps/tracker/src/adapters/index.ts)):
+([`page-api.ts`](packages/tracker-core/src/snowplow/page-api.ts)):
 
 | Function | Description |
 |---|---|
@@ -397,6 +397,26 @@ type CartEvent = { sku: string; name: string; category: string; unitPrice: numbe
 // window.trackSignUp
 type SignupParams = { uuid: string; firstName?: string; lastName?: string; gender?: string; emailAddress?: string; hashedEmailAddress?: string; address?: string; city?: string; state?: string; phoneNumber?: string; advertiser?: string };
 ```
+
+### More than one tag on a page
+
+A page can carry several MediaJel tags, each with its own `appId`. Every tag owns one Snowplow
+tracker, named after its `appId`, and sends each signal **once, under its own `appId`**:
+
+- **What a tag sends by itself** (page view, activity pings, form and link tracking, the orders and
+  cart events its data source finds, impressions) goes to that tag's tracker only. The tag names its
+  tracker in every command it issues (`"trackPageView:<appId>"`,
+  [`tracker-commands.ts`](packages/tracker-core/src/snowplow/tracker-commands.ts)); a command
+  without a name runs on every tracker on the page, which is how one tag used to send through
+  another's.
+- **What the page reports** through `window.trackTrans`, `trackSignUp`, `addToCart` and
+  `removeFromCart` is handed to every `appId` on the page, once each. Tags that share an `appId`
+  share a tracker and get one report between them. `registerThirdPartyTags` tags fire once per
+  report, not once per `appId`.
+- **`window.tracker(...)` called by the page** is the raw Snowplow API and is unchanged: without a
+  tracker name it still runs on every tracker. Add `:<appId>` to the command to reach one tag.
+
+A page with a single tag behaves exactly as it did before.
 
 ## Privacy & compliance
 
