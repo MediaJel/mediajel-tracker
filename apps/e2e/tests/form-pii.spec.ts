@@ -1,4 +1,5 @@
 import { expect, fixtureUrl, test } from "./fixtures";
+import { named } from "../rig/micro";
 
 /**
  * The form denylist, which Snowplow's own testing guide calls out as worth a test: form tracking
@@ -27,6 +28,12 @@ const VALUES: Record<string, string> = {
 test("form tracking sends the harmless fields and never the sensitive ones", async ({ page, micro }) => {
   await page.goto(fixtureUrl({ appId: "e2e-form-pii", version: "2" }));
   await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+
+  // "loaded" is the tag's own script; the Snowplow SDK it injects arrives later and only then
+  // attaches form listeners, so a field filled before that never fires change_form. The SDK sends
+  // the page view and enables form tracking in the same synchronous pass over its queue, so the
+  // page view arriving means the listeners are in place.
+  await micro.waitFor(named("page_view"), "the page view, so the SDK is listening to the form");
 
   // Fill every field and move on, so each one fires a change. Blur by focusing the next field:
   // Snowplow's change_form fires on change/blur, not on every keystroke.
