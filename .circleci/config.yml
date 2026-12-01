@@ -197,8 +197,9 @@ workflows:
   build:
     jobs:
       # No branch filter: this is the gate, so it runs wherever CircleCI starts a pipeline, and the
-      # job's own first step halts it when there is nothing to gate.
-      - e2e-signals:
+      # job's own first step halts it when there is nothing to gate. A bare name, not `e2e-signals:`:
+      # a job entry with an empty mapping fails config compilation, and then no pipeline runs at all.
+      - e2e-signals
       - build-staging:
           context: STAGING
           requires:
