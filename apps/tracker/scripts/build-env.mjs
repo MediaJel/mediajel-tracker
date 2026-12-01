@@ -2,14 +2,14 @@
  * What a tag build must be told before it is allowed to produce a bundle.
  *
  * The tag resolves its collector at BUILD time —
- * `(params.test ? process.env.TEST_COLLECTOR_URL : process.env.COLLECTOR_URL) || ""` in
- * packages/tracker-core/src/utils/get-context.ts, which Parcel inlines. The `|| ""` is the problem
+ * `(params.test ? process.env.MJ_STAGING_COLLECTOR_URL : process.env.MJ_PRODUCTION_COLLECTOR_URL) || ""`
+ * in packages/tracker-core/src/utils/get-context.ts, which Parcel inlines. The `|| ""` is the problem
  * this file exists for: an unset variable does not fail anything. It produces a tag that loads
  * normally, throws nothing, logs nothing unusual, and posts every event to `http://analytics/track`
  * — because the Snowplow SDK reads an empty endpoint as the HOST — where it dies with
  * ERR_NAME_NOT_RESOLVED. Measured, not guessed; see apps/e2e/tests/collector.spec.ts.
  *
- * It has happened: b8b29f56 fixed turbo's strict env mode dropping COLLECTOR_URL after the v2
+ * It has happened: b8b29f56 fixed turbo's strict env mode dropping the collector after the v2
  * tracker had already shipped a null collector to staging. A build is the last place that can
  * notice, so it notices here.
  *
@@ -60,41 +60,38 @@ const shapeProblem = (name, value) => {
 };
 
 /**
- * The collectors baked into every build, what each is for, and its value in each CircleCI context,
- * so an error can say exactly what to set and where.
+ * The collectors baked into every build, what each is for, and the value the live tag was built
+ * with, so an error can say exactly what to set. The names are the ones the tag has always read and
+ * that both CircleCI contexts (STAGING and PRODUCTION) define, each with its own values.
  */
 const COLLECTORS = [
   {
-    name: "COLLECTOR_URL",
+    name: "MJ_PRODUCTION_COLLECTOR_URL",
     why:
-      "It is the only thing that tells the built tag where to send events, and an unset one\n" +
-      "  does not fail — it ships a tag that posts to http://analytics/track and is never heard\n" +
-      "  from again. Refusing to build rather than hand you that.",
+      "It is where every tag this build produces sends its events, unless loaded with `test`.\n" +
+      "  Nothing else tells the tag, and an unset one does not fail — it ships a tag that posts to\n" +
+      "  http://analytics/track and is never heard from again. Refusing to build rather than hand you that.",
     production: "//collector-azsx401.dmp.cnna.io",
-    staging: "//collector.dmp.mediajel.ninja",
   },
   {
-    name: "TEST_COLLECTOR_URL",
+    name: "MJ_STAGING_COLLECTOR_URL",
     why:
       "It is where a tag loaded with `test` sends its events, which keeps test traffic out of\n" +
       "  production data. Unset, every test=true tag on a client's site would post to\n" +
       "  http://analytics/track and vanish. Refusing to build rather than hand you that.",
     production: "//collector.dmp.mediajel.ninja",
-    staging: "//collector.dmp.mediajel.ninja",
   },
 ];
 
 /** What is wrong with one collector variable, or null when it is usable. */
-const collectorProblem = ({ name, why, production, staging }, env) => {
+const collectorProblem = ({ name, why, production }, env) => {
   const value = (env[name] ?? "").trim();
   if (!value) {
     return (
       `${name} is not set.\n  ${why}\n` +
-      `    production  ${name}=${production}\n` +
-      `    staging     ${name}=${staging}\n` +
-      "  In CircleCI it belongs in the context the job uses (PRODUCTION or STAGING). Note that\n" +
-      "  MJ_PRODUCTION_COLLECTOR_URL and MJ_STAGING_COLLECTOR_URL are the names the pre-monorepo\n" +
-      "  tag used; this one reads neither."
+      `  The live tag was built with ${name}=${production}\n` +
+      "  In CircleCI it comes from the context the job uses (PRODUCTION or STAGING), which both define it.\n" +
+      "  COLLECTOR_URL and TEST_COLLECTOR_URL are not read."
     );
   }
   if (NOT_A_VALUE.has(value)) {

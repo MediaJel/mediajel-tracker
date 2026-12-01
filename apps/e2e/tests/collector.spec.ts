@@ -8,9 +8,9 @@ import { RIG_COLLECTOR } from "../playwright.config";
 /**
  * The regression this whole suite exists for.
  *
- * `get-context.ts` resolves `collector: process.env.COLLECTOR_URL || ""` (TEST_COLLECTOR_URL for a
- * tag loaded with `test`). Parcel inlines that at
- * build time, so when turbo's strict env mode dropped COLLECTOR_URL in CI (fixed in b8b29f56), the
+ * `get-context.ts` resolves `collector: process.env.MJ_PRODUCTION_COLLECTOR_URL || ""`
+ * (MJ_STAGING_COLLECTOR_URL for a tag loaded with `test`). Parcel inlines that at
+ * build time, so when turbo's strict env mode dropped the collector in CI (fixed in b8b29f56), the
  * tag shipped with an empty collector: it loaded, threw nothing, logged nothing unusual, and posted
  * every event into the void. Staging ran that way until somebody noticed events had stopped.
  *
@@ -44,10 +44,10 @@ test.describe("the collector the build baked in", () => {
     expect(
       bundle.includes(JSON.stringify(RIG_COLLECTOR)),
       `The tag at ${TAG_BUNDLE} was not built with the collector ${RIG_COLLECTOR}.\n` +
-        `Build it with that collector first:  COLLECTOR_URL=${RIG_COLLECTOR} TEST_COLLECTOR_URL=${RIG_COLLECTOR} bun x turbo run build --filter=mediajel-tracker`,
+        `Build it with that collector first:  MJ_PRODUCTION_COLLECTOR_URL=${RIG_COLLECTOR} MJ_STAGING_COLLECTOR_URL=${RIG_COLLECTOR} bun x turbo run build --filter=mediajel-tracker`,
     ).toBe(true);
 
-    // The shapes an unset COLLECTOR_URL leaves behind. `|| ""` means the tag still builds and still
+    // The shapes an unset collector leaves behind. `|| ""` means the tag still builds and still
     // runs — it just has nowhere to send anything, which is why this is a grep and not a crash.
     expect(bundle).not.toContain('collector:""');
     expect(bundle).not.toContain("collector:undefined");
