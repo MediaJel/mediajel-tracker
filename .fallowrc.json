@@ -8,6 +8,14 @@
       "detection": { "type": "fileExists", "pattern": "packages/*/test/**/*.test.ts" },
       "entryPoints": ["apps/*/test/**/*.test.ts", "packages/*/test/**/*.test.ts"],
       "entryPointRole": "test"
+    },
+    // fallow's parcel plugin does not read apps/tracker/.parcelrc, the only place the tag's Parcel plugins are named
+    // (Parcel loads them from there by name; no source file imports them). This declares that config and what it uses.
+    {
+      "name": "tracker-parcelrc",
+      "detection": { "type": "fileExists", "pattern": "apps/tracker/.parcelrc" },
+      "configPatterns": ["apps/tracker/.parcelrc"],
+      "toolingDependencies": ["@parcel/optimizer-terser"]
     }
   ]
 }

@@ -1,22 +1,22 @@
 {
   "name": "mediajel-tracker",
   "version": "1.0.0",
-  "description": "MediaJel universal tracking tag \u2014 the deployable script served at tags.cnna.io.",
+  "description": "MediaJel universal tracking tag — the deployable script served at tags.cnna.io.",
   "private": true,
   "browserslist": [
     "since 2017-06"
   ],
-  "//alias": "Canonicalize @mediajel/* to the real package src (not the node_modules symlink) so a dynamically-imported module and its dynamic import() resolve to the SAME Parcel module id \u2014 otherwise intra-package dynamic imports resolve to undefined.",
+  "//alias": "Canonicalize @mediajel/* to the real package src (not the node_modules symlink) so a dynamically-imported module and its dynamic import() resolve to the SAME Parcel module id — otherwise intra-package dynamic imports resolve to undefined.",
   "alias": {
     "src": "./src",
     "@mediajel/tracker-core": "../../packages/tracker-core/src",
     "@mediajel/tracker-environments": "../../packages/tracker-environments/src"
   },
-  "//scripts": "Parcel runs under Node via scripts/run-parcel.mjs (Parcel's plugin loader uses a Node internal Bun lacks). Bun remains the package manager/workspace tool; node_modules is hoisted (see bunfig.toml). --no-scope-hoist is REQUIRED: with scope hoisting Parcel mis-assigns the dynamically-imported tracker-core modules (v1/v2 tracker, ecommerce, impressions) and import() resolves to undefined; disabling it keeps the tag's lazy code-splitting working.",
+  "//scripts": "Parcel runs under Node via scripts/run-parcel.mjs (Parcel's plugin loader uses a Node internal Bun lacks). Bun remains the package manager/workspace tool; node_modules is hoisted (see bunfig.toml). Never build with --no-scope-hoist: an unhoisted bundle's second copy on a page never boots (apps/e2e/tests/multi-tag.spec.ts), and the failures that flag was added for came from the minifier, not from hoisting (see .parcelrc).",
   "scripts": {
-    "dev": "concurrently -k -n tag,server,page \"node scripts/run-parcel.mjs watch src/index.ts --no-scope-hoist --port 1235\" \"bun run server/index.ts\" \"node scripts/run-parcel.mjs public/index.test.html --no-cache --port 1234\"",
-    "build": "node scripts/run-parcel.mjs build src/index.ts --no-scope-hoist",
-    "deploy": "node scripts/run-parcel.mjs build src/index.ts --no-scope-hoist",
+    "dev": "concurrently -k -n tag,server,page \"node scripts/run-parcel.mjs watch src/index.ts --port 1235\" \"bun run server/index.ts\" \"node scripts/run-parcel.mjs public/index.test.html --no-cache --port 1234\"",
+    "build": "node scripts/run-parcel.mjs build src/index.ts",
+    "deploy": "node scripts/run-parcel.mjs build src/index.ts",
     "predeploy": "node -r dotenv/config deploy/predeploy.js dotenv_config_path=../../.env",
     "postdeploy": "node -r dotenv/config deploy/postdeploy.js dotenv_config_path=../../.env",
     "check": "tsc --noEmit",
@@ -35,6 +35,7 @@
   "devDependencies": {
     "@mediajel/eslint-config": "*",
     "@mediajel/tsconfig": "*",
+    "@parcel/optimizer-terser": "2.12.0",
     "@parcel/reporter-bundle-analyzer": "^2.12.0",
     "@parcel/reporter-bundle-buddy": "^2.12.0",
     "@testing-library/cypress": "^10.0.3",
