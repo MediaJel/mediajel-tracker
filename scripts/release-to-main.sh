@@ -10,11 +10,14 @@
 # and @mediajel/tracker-environments, which are no longer there.
 #
 # WHAT THIS DOES INSTEAD. Records a real merge commit (two parents, history intact) whose tree is
-# exactly the source branch's. That is the correct outcome because the branch IS the intended state:
-# the only thing main had that it lacked was the WooCommerce data source, already carried across.
+# exactly the source branch's. That is only correct while the source already contains everything
+# main has — true since main was merged into staging (a738e72c), with its post-revert changes moved
+# onto the monorepo paths. A tree taken wholesale would silently drop anything committed to main
+# after that, such as a hotfix, so the script now refuses unless main is an ancestor of the source.
+# Merge main into the source first (porting its changes onto the monorepo paths), then run this.
 #
-# It refuses rather than guesses: clean tree, both refs present, and the resulting tree must match
-# the source exactly or nothing is committed.
+# It refuses rather than guesses: clean tree, both refs present, main contained in the source, and
+# the resulting tree must match the source exactly or nothing is committed.
 #
 #   ./scripts/release-to-main.sh [source-branch]     default: origin/staging
 #
@@ -41,6 +44,10 @@ git checkout -q "${TARGET}"
 git pull -q --ff-only origin "${TARGET}" || die "could not fast-forward ${TARGET}; resolve by hand"
 ok "${TARGET} is up to date"
 
+git merge-base --is-ancestor "${TARGET}" "${SOURCE}" ||
+  die "${TARGET} has commits ${SOURCE} lacks, and taking ${SOURCE}'s tree would drop them; merge ${TARGET} into ${SOURCE} first"
+ok "${SOURCE} already contains everything on ${TARGET}"
+
 SOURCE_TREE="$(git rev-parse "${SOURCE}^{tree}")"
 
 # The merge is expected to conflict. Its only job is to record the second parent; the tree that
@@ -55,7 +62,7 @@ if [ "${RESULT_TREE}" != "${SOURCE_TREE}" ]; then
 fi
 ok "tree matches ${SOURCE} exactly"
 
-git commit -q --no-verify -m "Merge ${SOURCE} into ${TARGET}
+git commit -q -m "Merge ${SOURCE} into ${TARGET}
 
 Tree taken wholesale from ${SOURCE}. A content merge here deletes most of the
 monorepo without conflicting, because main's revert reads as a deletion from the
