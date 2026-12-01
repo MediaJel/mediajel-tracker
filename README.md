@@ -527,8 +527,9 @@ says `version=2`, puts the page's protocol in front of the collector itself, so 
 `https://https//…` and lose every event while version 2 tags kept working. The build refuses a
 collector with a scheme, and the `e2e-signals` gate runs every spec on both versions.
 
-`main` also uploads the generated environments file, which reads `AWS_REGION_PROD`,
-`AWS_ACCESS_KEY_ID_PROD`, `AWS_SECRET_ACCESS_KEY_PROD` and `BUCKET_GENERATE_ENVIRONMENTS_PROD`.
+`main` also uploads the generated environments file, which needs `AWS_ACCESS_KEY_ID_PROD`,
+`AWS_SECRET_ACCESS_KEY_PROD` and `BUCKET_GENERATE_ENVIRONMENTS_PROD`, and takes its region from
+`AWS_REGION_PROD` if set, otherwise `AWS_REGION` (which is what `PRODUCTION` defines).
 
 ## Tech stack
 

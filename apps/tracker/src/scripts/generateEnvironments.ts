@@ -4,9 +4,11 @@ import * as path from "path";
 
 require("dotenv").config();
 
-// Configure AWS SDK
+// Configure AWS SDK. The PRODUCTION context has no AWS_REGION_PROD, only AWS_REGION, which is what the
+// SDK has always fallen back to on main. Under turbo the fallback has to be spelled out, because a
+// task only sees the variables turbo.json declares for it.
 const s3 = new S3({
-  region: process.env.AWS_REGION_PROD,
+  region: process.env.AWS_REGION_PROD || process.env.AWS_REGION,
   accessKeyId: process.env.AWS_ACCESS_KEY_ID_PROD,
   secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY_PROD,
 });
@@ -20,9 +22,9 @@ const bucketName = process.env.BUCKET_GENERATE_ENVIRONMENTS_PROD;
 
 // Everything below reports failure with console.error and no exit code, so a missing credential
 // produces a green deploy step that uploaded nothing. Check up front and fail loudly instead —
-// the same reason apps/tracker/scripts/build-env.mjs refuses to build without a collector.
+// the same reason apps/tracker/scripts/build-env.mjs refuses to build without a collector. The region
+// is not on the list: main has uploaded without AWS_REGION_PROD on every deploy.
 const required = {
-  AWS_REGION_PROD: process.env.AWS_REGION_PROD,
   AWS_ACCESS_KEY_ID_PROD: process.env.AWS_ACCESS_KEY_ID_PROD,
   AWS_SECRET_ACCESS_KEY_PROD: process.env.AWS_SECRET_ACCESS_KEY_PROD,
   BUCKET_GENERATE_ENVIRONMENTS_PROD: bucketName,
