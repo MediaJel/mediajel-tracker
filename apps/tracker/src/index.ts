@@ -1,19 +1,15 @@
-import logger, { isLoggingEnabled, setLoggingEnabled } from '@mediajel/tracker-core/logger';
+import logger, { isLoggingEnabled, setLoggingEnabled } from "@mediajel/tracker-core/logger";
 
-import { QueryStringContext } from '@mediajel/tracker-core/types';
-import { getAppIdTags } from '@mediajel/tracker-core/utils/get-appId-tags';
-import getContext from '@mediajel/tracker-core/utils/get-context';
-import { getCustomTags } from '@mediajel/tracker-core/utils/get-custom-tags';
-import isUsPrivacyOptOut from '@mediajel/tracker-core/utils/privacy-opt-out';
-import { createRetailId } from '@mediajel/tracker-core/utils/retail-id-parser';
+import { loadClickIds } from "@mediajel/tracker-core/google-click-ids/load";
+import { QueryStringContext } from "@mediajel/tracker-core/types";
+import { getAppIdTags } from "@mediajel/tracker-core/utils/get-appId-tags";
+import getContext from "@mediajel/tracker-core/utils/get-context";
+import { getCustomTags } from "@mediajel/tracker-core/utils/get-custom-tags";
+import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
+import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
 (async (): Promise<void> => {
   try {
-    // Temporarily disable all logs. Set this first — before getCustomTags/getAppIdTags —
-    // so their logger.info/warn calls are silenced too. Previously this ran after the
-    // overrides merge, which let logs leak from the calls above it.
-    setLoggingEnabled(false);
-
     const context: QueryStringContext = getContext();
 
     // US privacy opt-out gate — honor GPC / DNT before any tracking or network activity.
@@ -62,10 +58,10 @@ import { createRetailId } from '@mediajel/tracker-core/utils/retail-id-parser';
 
     const modifiedContext = { ...context, ...overrides };
 
-    // Restore logging after the bootstrap silence above: getCustomTags/getAppIdTags ran quiet
-    // (per the merged-in fix), now honor the `logs` flag from the query string + any
-    // window.overrides. Default: logging stays on unless explicitly `logs=false`. This is also
-    // what lets `debug=true` (gated on isLoggingEnabled below) actually emit.
+    // Re-apply the logging flag now that window.overrides are merged, so logs can be
+    // toggled per-appId via overrides too. The query-string value is already live from
+    // logger module-init (earliest point); this only changes things when an override
+    // sets `logs`. Opt-out default: logging stays on unless explicitly "false".
     setLoggingEnabled(modifiedContext.logs !== "false");
 
     if (modifiedContext.enable === "false") {
@@ -86,6 +82,9 @@ import { createRetailId } from '@mediajel/tracker-core/utils/retail-id-parser';
     }
 
     window.parseRetailId = createRetailId;
+
+    // Keep any Google Ads click ID this page carries (see google-click-ids); its code is a chunk loaded only where it runs.
+    loadClickIds(modifiedContext);
 
     await import("src/adapters").then(({ default: load }) => load(modifiedContext));
   } catch (err) {

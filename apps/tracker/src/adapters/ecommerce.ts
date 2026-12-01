@@ -56,7 +56,7 @@ export default async (tracker: SnowplowTracker): Promise<void> => {
       case "dispense":
         import("@mediajel/tracker-environments/environment-data-sources/dispense").then(({ default: load }): void => load(tracker));
         // description: "dispense is just a test description"
-        // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
+        // events-tracked: [{ value: "add_to_cart", label: "Add to Cart" }, { "value": "transaction", "label": "Transaction" }]
         break;
       case "drupal":
         import("@mediajel/tracker-environments/environment-data-sources/drupal").then(({ default: load }): void => load());
@@ -183,61 +183,61 @@ export default async (tracker: SnowplowTracker): Promise<void> => {
         // description: "tnew is a just a test description"
         // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
         break;
-    case "weave":
-      import("@mediajel/tracker-environments/environment-data-sources/weave").then(({ default: load }): void => load());
-      // description: "weave is a just a test descriptions"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "webjoint":
-      import("@mediajel/tracker-environments/environment-data-sources/webjoint").then(({ default: load }): void => load());
-      // description: "webjoint is a just a test description"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "wefunder":
-      import("@mediajel/tracker-environments/environment-data-sources/wefunder").then(({ default: load }): void => load());
-      // description: "wefunder is a just a test description"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "wix":
-      import("@mediajel/tracker-environments/environment-data-sources/wix").then(({ default: load }): void => load());
-      // description: "wix is a just a test description"
-      // events-tracked: [{ value: "add_to_cart", label: "Add to Cart" }, { value: "remove_from_cart", label: "Remove from Cart" }, { "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "woocommerce":
-      import("@mediajel/tracker-environments/environment-data-sources/woocommerce").then(({ default: load }): void => load());
-      // description: "woocommerce is a just a test description"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "yotpo":
-      import("@mediajel/tracker-environments/environment-data-sources/yotpo").then(({ default: load }): void => load());
-      // description: "yotpo is a just a test description"
-      // events-tracked: [{ value: "add_to_cart", label: "Add to Cart" }, { value: "remove_from_cart", label: "Remove from Cart" }, { "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "flowhub":
-      import("@mediajel/tracker-environments/environment-data-sources/flowhub").then(({ default: load }): void => load(tracker));
-      // description: "flowhub is a just a test descriptions"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
-      break;
-    case "thirdparty":
-      import("@mediajel/tracker-environments/environment-data-sources/thirdparty").then(({ default: load }): void => load());
-      // description: "thirdparty is a just a test descriptions"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
-      break;
-    case "carrot":
-      import("@mediajel/tracker-environments/environment-data-sources/carrot").then(({ default: load }): void => load(tracker));
-      // description: "carrot is a just a test descriptions"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
-      break;
-    case "treez":
-      import("@mediajel/tracker-environments/environment-data-sources/treez").then(({ default: load }): void => load());
-      // description: "treez is a just a test descriptions"
-      // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
-      break;
-    case "posabit":
-      import("@mediajel/tracker-environments/environment-data-sources/posabit").then(({ default: load }): void => load());
-      // description: "posabit is a just a test description"
-      // events-tracked: [{ "value": "add_to_cart", "label": "Add to Cart" }, { "value": "transaction", "label": "Transaction" }]
-      break;
+      case "weave":
+        import("@mediajel/tracker-environments/environment-data-sources/weave").then(({ default: load }): void => load());
+        // description: "weave is a just a test descriptions"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "webjoint":
+        import("@mediajel/tracker-environments/environment-data-sources/webjoint").then(({ default: load }): void => load());
+        // description: "webjoint is a just a test description"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "wefunder":
+        import("@mediajel/tracker-environments/environment-data-sources/wefunder").then(({ default: load }): void => load());
+        // description: "wefunder is a just a test description"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "wix":
+        import("@mediajel/tracker-environments/environment-data-sources/wix").then(({ default: load }): void => load());
+        // description: "wix is a just a test description"
+        // events-tracked: [{ value: "add_to_cart", label: "Add to Cart" }, { value: "remove_from_cart", label: "Remove from Cart" }, { "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "woocommerce":
+        import("@mediajel/tracker-environments/environment-data-sources/woocommerce").then(({ default: load }): void => load());
+        // description: "woocommerce is a just a test description"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "yotpo":
+        import("@mediajel/tracker-environments/environment-data-sources/yotpo").then(({ default: load }): void => load());
+        // description: "yotpo is a just a test description"
+        // events-tracked: [{ value: "add_to_cart", label: "Add to Cart" }, { value: "remove_from_cart", label: "Remove from Cart" }, { "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "flowhub":
+        import("@mediajel/tracker-environments/environment-data-sources/flowhub").then(({ default: load }): void => load(tracker));
+        // description: "flowhub is a just a test descriptions"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
+        break;
+      case "thirdparty":
+        import("@mediajel/tracker-environments/environment-data-sources/thirdparty").then(({ default: load }): void => load());
+        // description: "thirdparty is a just a test descriptions"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
+        break;
+      case "carrot":
+        import("@mediajel/tracker-environments/environment-data-sources/carrot").then(({ default: load }): void => load(tracker));
+        // description: "carrot is a just a test descriptions"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }, { "value": "basket_items", "label": "Basket Items" }]
+        break;
+      case "treez":
+        import("@mediajel/tracker-environments/environment-data-sources/treez").then(({ default: load }): void => load());
+        // description: "treez is a just a test descriptions"
+        // events-tracked: [{ "value": "transaction", "label": "Transaction" }]
+        break;
+      case "posabit":
+        import("@mediajel/tracker-environments/environment-data-sources/posabit").then(({ default: load }): void => load());
+        // description: "posabit is a just a test description"
+        // events-tracked: [{ "value": "add_to_cart", "label": "Add to Cart" }, { "value": "transaction", "label": "Transaction" }]
+        break;
 
       default:
         logger.warn("No event/environment specified, Only pageview is active");

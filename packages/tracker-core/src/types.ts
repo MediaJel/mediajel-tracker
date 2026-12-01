@@ -107,6 +107,19 @@ export type SnowplowPluginParams = {
 
 export type PluginParams = {
   plugin?: "googleAds" | "bingAds";
+  // Accepted as an alias of `plugin` (help-center docs and some override files used this spelling).
+  plugins?: string;
+};
+
+// Google Ads click-ID persistence switches (see packages/tracker-core/src/google-click-ids). The rest are on unless set to "false".
+export type ClickIdParams = {
+  // Runs on the rollout list's sites (allowed-sites.ts): "true" turns it on anywhere else, "false" turns it off.
+  clickIds: "true" | "false";
+  // "false" keeps the click ID out of URLs on this site (address bar and same-site links).
+  carryInUrl: "true" | "false";
+  // "linker" limits link decoration to the crossDomainSites hosts.
+  decorateLinks: "true" | "false" | "linker";
+  seedGoogleCookie: "true" | "false";
 };
 
 export type GoogleAdsPluginParams = {
@@ -196,6 +209,7 @@ export type QueryStringParams = Partial<TransactionParams> &
   SegmentParams &
   enableTagParam &
   Partial<LoggingParam> &
+  Partial<ClickIdParams> &
   DatasourceTrackerParam & { sdkUrl: string };
 
 // Params available to the tag's query string

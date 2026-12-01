@@ -8,9 +8,10 @@ import {
 import withEnsureBasketItemsOrderId from "@mediajel/tracker-core/snowplow/extensions/ensure-basket-items-order-id";
 import withRegisterThirdPartyTagsExtension from "@mediajel/tracker-core/snowplow/extensions/register-third-party-tags";
 import { QueryStringContext } from "@mediajel/tracker-core/types";
+import { parsePlugins } from "@mediajel/tracker-core/utils/parse-plugins";
 
 const loadAdapters = async (context: QueryStringContext): Promise<void> => {
-  const plugins = context?.plugin?.split(",") || [];
+  const plugins = parsePlugins(context);
   const data = "default"; // Test CI, remove this later
   logger.debug("Adapter Context", context);
   const snowplow = await createSnowplowTracker(context);

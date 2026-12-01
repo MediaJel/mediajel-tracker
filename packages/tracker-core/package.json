@@ -17,7 +17,8 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:unit": "bun test test/"
   },
   "devDependencies": {
     "@mediajel/eslint-config": "*",
