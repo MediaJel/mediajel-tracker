@@ -9,6 +9,11 @@ import { checkBuildEnv } from "../scripts/build-env.mjs";
  * Worth testing rather than trusting, because the thing being prevented is silent: every case below
  * that returns an error would otherwise produce a tag that builds, deploys, loads on a client's
  * page and sends nothing anywhere.
+ *
+ * Which shapes of collector work is measured, not assumed (apps/e2e runs both tracker versions
+ * against a `//host` collector): a host and a protocol-relative `//host` reach the collector on
+ * both versions, and a value with a scheme only on version 2. Version 1, the default, puts the
+ * page's protocol in front of whatever it is given.
  */
 
 const OK = {
@@ -62,16 +67,43 @@ describe("what stops a build", () => {
       },
     );
 
-    test("a bare host is rejected — the tag posts to <collector>/analytics/track and needs a scheme", () => {
-      const { errors } = checkBuildEnv({ ...OK, [name]: "collector-azsx401.dmp.cnna.io" });
-
-      expect(errors).toHaveLength(1);
-      expect(errors[0]).toContain("not an endpoint");
-    });
-
-    test.each(["//host.example", "http://localhost:4330", "https://host.example"])("%p is accepted", (value) => {
+    // Both of these reach the collector on both tracker versions. The STAGING context held the bare
+    // host for months; a rule that refused it would have stopped every staging deploy.
+    test.each([
+      "//host.example",
+      "host.example",
+      "collector.dmp.mediajel.ninja",
+      "//localhost:4330",
+      "localhost:4330",
+      "127.0.0.1:4330",
+    ])("%p is accepted", (value) => {
       expect(checkBuildEnv({ ...OK, [name]: value }).errors).toEqual([]);
     });
+
+    // A scheme reads like the careful choice and silences every version 1 tag — the default.
+    test.each(["https://host.example", "http://host.example", "http://localhost:4330"])(
+      "%p is refused: tracker version 1 would post to <protocol>://<protocol>//…",
+      (value) => {
+        const { errors } = checkBuildEnv({ ...OK, [name]: value });
+
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("version 1");
+        // The message says what to write instead.
+        expect(errors[0]).toContain(`//${value.replace(/^https?:\/\//, "")}`);
+      },
+    );
+
+    // The tag adds /analytics/track itself, so anything after the host is a mistake; and a word
+    // with no dot is somebody's environment name, not a host.
+    test.each(["host.example/", "//host.example/collect", "collector", "host example.com"])(
+      "%p is refused: not a host",
+      (value) => {
+        const { errors } = checkBuildEnv({ ...OK, [name]: value });
+
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("not a collector host");
+      },
+    );
   });
 });
 

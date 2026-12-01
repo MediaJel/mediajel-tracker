@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { expect, fixtureUrl, test } from "./fixtures";
+import { expect, fixtureUrl, test, TRACKER_VERSIONS } from "./fixtures";
 import { named } from "../rig/micro";
-import { RIG_URL } from "../playwright.config";
+import { RIG_COLLECTOR } from "../playwright.config";
 
 /**
  * The regression this whole suite exists for.
@@ -27,6 +27,10 @@ import { RIG_URL } from "../playwright.config";
  *
  * These run with NO window.overrides. Every other spec may point the collector wherever it likes;
  * this one must read what the build baked in, or it is not testing the bug.
+ *
+ * Delivery is checked on both tracker versions, because they build the URL differently: version 1
+ * puts the page's protocol in front of the collector, so a collector written with a scheme reaches
+ * version 2 tags only. The rig's collector is protocol-relative, as production's are.
  */
 
 const TAG_BUNDLE = fileURLToPath(new URL("../../tracker/dist/index.js", import.meta.url));
@@ -35,10 +39,12 @@ test.describe("the collector the build baked in", () => {
   test("the bundle carries the configured collector, not an empty one", () => {
     const bundle = readFileSync(TAG_BUNDLE, "utf8");
 
+    // The quoted literal, so a build given http://localhost:… (which contains this text too, and
+    // which version 1 tags cannot post to) does not pass for the protocol-relative one.
     expect(
-      bundle.includes(RIG_URL),
-      `The tag at ${TAG_BUNDLE} does not contain ${RIG_URL}.\n` +
-        `Build it with that collector first:  COLLECTOR_URL=${RIG_URL} TEST_COLLECTOR_URL=${RIG_URL} bun x turbo run build --filter=mediajel-tracker`,
+      bundle.includes(JSON.stringify(RIG_COLLECTOR)),
+      `The tag at ${TAG_BUNDLE} was not built with the collector ${RIG_COLLECTOR}.\n` +
+        `Build it with that collector first:  COLLECTOR_URL=${RIG_COLLECTOR} TEST_COLLECTOR_URL=${RIG_COLLECTOR} bun x turbo run build --filter=mediajel-tracker`,
     ).toBe(true);
 
     // The shapes an unset COLLECTOR_URL leaves behind. `|| ""` means the tag still builds and still
@@ -48,13 +54,18 @@ test.describe("the collector the build baked in", () => {
     expect(bundle).not.toContain('collector:"undefined"');
   });
 
-  test("a page with no overrides delivers its page view to that collector", async ({ page, micro }) => {
-    await page.goto(fixtureUrl({ appId: "e2e-baked-collector", version: "2" }));
-    await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+  for (const version of TRACKER_VERSIONS) {
+    test(`a page with no overrides delivers its page view to that collector (tracker v${version})`, async ({
+      page,
+      micro,
+    }) => {
+      await page.goto(fixtureUrl({ appId: "e2e-baked-collector", version }));
+      await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
 
-    const events = await micro.waitFor(named("page_view"), "a page view from the baked-in collector");
+      const events = await micro.waitFor(named("page_view"), "a page view from the baked-in collector");
 
-    expect(events.some((e) => e.event?.app_id === "e2e-baked-collector")).toBe(true);
-    expect(await micro.bad()).toHaveLength(0);
-  });
+      expect(events.some((e) => e.event?.app_id === "e2e-baked-collector")).toBe(true);
+      expect(await micro.bad()).toHaveLength(0);
+    });
+  }
 });

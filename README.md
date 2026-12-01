@@ -115,7 +115,7 @@ mediajel-tracker/
 A tag build refuses to run without `COLLECTOR_URL` and `TEST_COLLECTOR_URL` (see
 [Deployment](#deployment)). `bun run dev` sets both to the training site's own origin, so local
 development needs no `.env`; to build the tag on its own, set them yourself, e.g. to Micro's rig:
-`COLLECTOR_URL=http://localhost:4330 TEST_COLLECTOR_URL=http://localhost:4330 bun run tracker:build`.
+`COLLECTOR_URL=//localhost:4330 TEST_COLLECTOR_URL=//localhost:4330 bun run tracker:build`.
 
 ## Getting started
 
@@ -498,6 +498,12 @@ build stops with an error naming any that is missing (`apps/tracker/scripts/buil
 | `COLLECTOR_URL` | `//collector-azsx401.dmp.cnna.io` | `//collector.dmp.mediajel.ninja` |
 | `TEST_COLLECTOR_URL` (tags loaded with `test`) | `//collector.dmp.mediajel.ninja` | `//collector.dmp.mediajel.ninja` |
 | `FRICTIONLESS_CUSTOMTAG_URL` (only warns if unset) | `https://test-custom-tags.cnna.io` (what the live tag uses) | the same, unless staging has its own bucket |
+
+A collector is written as a host, `//collector.example.com` or `collector.example.com`, with
+nothing after it. **Never with `https://`:** tracker version 1, which is what a tag runs unless it
+says `version=2`, puts the page's protocol in front of the collector itself, so it would post to
+`https://https//…` and lose every event while version 2 tags kept working. The build refuses a
+collector with a scheme, and the `e2e-signals` gate runs every spec on both versions.
 
 `main` also uploads the generated environments file, which reads `AWS_REGION_PROD`,
 `AWS_ACCESS_KEY_ID_PROD`, `AWS_SECRET_ACCESS_KEY_PROD` and `BUCKET_GENERATE_ENVIRONMENTS_PROD`.

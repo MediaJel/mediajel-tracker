@@ -56,8 +56,10 @@ ok("Micro ready");
 // 4. Build the tag so /tag/* is served by the site's dev server. A tag build refuses to run without
 // its collectors (apps/tracker/scripts/build-env.mjs), so both default to the training site's own
 // origin, whose /analytics/track is proxied to Micro. Values already in the environment win.
+// Protocol-relative, as the lessons' own collector override is: it works on both tracker versions,
+// and the build refuses a collector written with a scheme.
 step("Building the tag (apps/tracker) for /tag …");
-const site = `http://localhost:${process.env.PORT ?? 4321}`;
+const site = `//localhost:${process.env.PORT ?? 4321}`;
 const tag = sync(["bun", "x", "turbo", "run", "build", "--filter=mediajel-tracker"], {
   ...process.env,
   COLLECTOR_URL: process.env.COLLECTOR_URL || site,

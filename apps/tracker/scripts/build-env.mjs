@@ -16,11 +16,48 @@
  * Kept separate from run-parcel.mjs so it can be tested without spawning Parcel.
  */
 
-/** Looks like somewhere events can be POSTed: `//host`, `http://host` or `https://host`. */
-const looksLikeAnEndpoint = (value) => /^(https?:)?\/\/[^/\s]+/.test(value);
+/**
+ * A collector is a host, written `collector.example.com` or `//collector.example.com`, with an
+ * optional port and nothing after it: the tag adds /analytics/track itself. Both spellings reach the
+ * collector on both tracker versions (measured: apps/e2e runs v1 and v2 against `//host`). A name
+ * without a dot is only a host if it is localhost — otherwise it is a word such as "production".
+ */
+const HOST = /^(?:localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{1,5})?$/i;
+
+/** `http://`, `https://` or any other scheme in front of the host. */
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 /** The shapes a templating or CI accident leaves behind, which are not "unset" but are not a URL. */
 const NOT_A_VALUE = new Set(["undefined", "null", "false", "0", '""', "''"]);
+
+/**
+ * Why `value` cannot be a collector, or null when it can.
+ *
+ * A scheme is refused although tracker version 2 accepts one, because version 1 — the default, so
+ * most tags on client sites — puts the page's own protocol in front of whatever it is given.
+ * `https://host` becomes `https://https://host`, which a browser reads as the host "https", and
+ * every event is lost while version 2 tags (and a test suite that only runs those) look healthy.
+ */
+const shapeProblem = (name, value) => {
+  if (SCHEME.test(value)) {
+    const host = value.replace(SCHEME, "").replace(/\/.*$/, "");
+    return (
+      `${name} is "${value}", which starts with a scheme.\n` +
+      "  Tags on tracker version 1 — the default — put the page's protocol in front of the collector\n" +
+      `  themselves, so they would post to https://${value.replace("://", "//")}/analytics/track and nothing would\n` +
+      "  arrive, while version 2 tags kept working. Write it without the scheme:\n" +
+      `    ${name}=//${host}`
+    );
+  }
+  if (!HOST.test(value.replace(/^\/\//, ""))) {
+    return (
+      `${name} is "${value}", which is not a collector host.\n` +
+      "  Expected a host and nothing after it, as //collector.example.com or collector.example.com\n" +
+      "  (the tag adds /analytics/track itself)."
+    );
+  }
+  return null;
+};
 
 /**
  * The collectors baked into every build, what each is for, and its value in each CircleCI context,
@@ -63,10 +100,7 @@ const collectorProblem = ({ name, why, production, staging }, env) => {
   if (NOT_A_VALUE.has(value)) {
     return `${name} is the literal string "${value}", which is a templating accident, not a collector.`;
   }
-  if (!looksLikeAnEndpoint(value)) {
-    return `${name} is "${value}", which is not an endpoint the tag can post to.\n  Expected //host, http://host or https://host.`;
-  }
-  return null;
+  return shapeProblem(name, value);
 };
 
 /**
@@ -89,5 +123,3 @@ export const checkBuildEnv = (env) => {
 
   return { errors, warnings };
 };
-
-export default checkBuildEnv;

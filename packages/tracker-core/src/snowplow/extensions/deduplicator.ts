@@ -24,14 +24,7 @@ function tryParseJSONObject(jsonString: string): TryParseJSONObjectResult {
 
 const withDeduplicationExtension = (snowplow: SnowplowTracker) => {
   const logger = createLogger("MJ:Deduplication");
-  if (!snowplow.ecommerce) return snowplow;
-  const {
-    trackTransaction: originalTrackTransaction,
-    trackAddToCart: originalTrackAddToCart,
-    trackRemoveFromCart: originalTrackRemoveFromCart,
-  } = snowplow.ecommerce;
-
-  const { trackSignup: originalTrackSignup } = snowplow;
+  const { trackSignup: originalTrackSignup, ecommerce } = snowplow;
 
   const getStorageKey = (eventType: string) => `${snowplow.context.appId}_${eventType}`;
 
@@ -65,16 +58,26 @@ const withDeduplicationExtension = (snowplow: SnowplowTracker) => {
     localStorage.setItem(storageKey, JSON.stringify([...existingIds, eventId]));
   };
 
-  snowplow.ecommerce!.trackTransaction = (input) =>
-    deduplicateEvent(originalTrackTransaction, "transaction", input, ["id"]);
+  // Sign-ups first, and whether or not there is an ecommerce handler: event=signup and
+  // event=impression tags have none, and they are the tags that send sign-ups. Returning early on
+  // the missing handler left the sign-up pixel re-sending its event on every page load.
+  snowplow.trackSignup = (input) => deduplicateEvent(originalTrackSignup, "signUp", input, ["uuid", "emailAddress"]);
 
-  snowplow.ecommerce!.trackAddToCart = (input) =>
+  if (!ecommerce) return snowplow;
+
+  const {
+    trackTransaction: originalTrackTransaction,
+    trackAddToCart: originalTrackAddToCart,
+    trackRemoveFromCart: originalTrackRemoveFromCart,
+  } = ecommerce;
+
+  ecommerce.trackTransaction = (input) => deduplicateEvent(originalTrackTransaction, "transaction", input, ["id"]);
+
+  ecommerce.trackAddToCart = (input) =>
     deduplicateEvent(originalTrackAddToCart, "addToCart", input, ["name", "quantity"]);
 
-  snowplow.ecommerce!.trackRemoveFromCart = (input) =>
+  ecommerce.trackRemoveFromCart = (input) =>
     deduplicateEvent(originalTrackRemoveFromCart, "removeFromCart", input, ["name", "quantity"]);
-
-  snowplow.trackSignup = (input) => deduplicateEvent(originalTrackSignup, "signUp", input, ["uuid", "emailAddress"]);
 
   return snowplow;
 };
