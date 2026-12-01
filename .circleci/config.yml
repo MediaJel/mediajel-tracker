@@ -52,6 +52,8 @@ jobs:
       # The rig serves the tag, the fixture pages and Micro's API on this one origin, and the tag is
       # built against it so the suite reads what the BUILD baked in. See apps/e2e/README.md.
       COLLECTOR_URL: http://localhost:4330
+      # Where test=… tags send. The build refuses to run without it; the rig has one collector.
+      TEST_COLLECTOR_URL: http://localhost:4330
     steps:
       - checkout
       # CircleCI 2.1 cannot filter on a pull request's TARGET branch, so this is the honest
@@ -195,8 +197,9 @@ workflows:
   build:
     jobs:
       # No branch filter: this is the gate, so it runs wherever CircleCI starts a pipeline, and the
-      # job's own first step halts it when there is nothing to gate.
-      - e2e-signals:
+      # job's own first step halts it when there is nothing to gate. A bare name, not `e2e-signals:`:
+      # a job entry with an empty mapping fails config compilation, and then no pipeline runs at all.
+      - e2e-signals
       - build-staging:
           context: STAGING
           requires:

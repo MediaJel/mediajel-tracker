@@ -34,12 +34,16 @@
        * set them afterwards would test nothing and still go green on the page view.
        *
        * ?stimulus=<name>  fixtures/stimuli/<name>.json — what this page pretends to be
+       * ?alsoAppId=<id>    a second copy of the tag with this appId, as on a client page that
+       *                    carries two MediaJel tags
        * every other query parameter is passed through to the tag's own script URL.
        */
       (async () => {
         const params = new URLSearchParams(location.search);
         const stimulusName = params.get("stimulus");
         params.delete("stimulus");
+        const alsoAppId = params.get("alsoAppId");
+        params.delete("alsoAppId");
 
         if (stimulusName) {
           const stimulus = await fetch(`/stimuli/${stimulusName}.json`).then((r) => r.json());
@@ -109,10 +113,19 @@
 
         // The tag resolves its own configuration from this script element's query string
         // (document.currentScript in get-context.ts), so it has to carry the parameters.
-        const tag = document.createElement("script");
-        tag.src = `/tag/index.js?${params.toString()}`;
-        tag.async = false;
-        document.head.appendChild(tag);
+        const addTag = (tagParams) => {
+          const element = document.createElement("script");
+          element.src = `/tag/index.js?${tagParams.toString()}`;
+          element.async = false;
+          document.head.appendChild(element);
+          return element;
+        };
+        const tag = addTag(params);
+        if (alsoAppId) {
+          const second = new URLSearchParams(params);
+          second.set("appId", alsoAppId);
+          addTag(second);
+        }
 
         // The specs wait on this rather than on a timer: it means the element is in the document,
         // not that the tag has finished — that is what the Micro assertions are for.
