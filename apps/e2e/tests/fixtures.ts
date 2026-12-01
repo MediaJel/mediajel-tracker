@@ -31,5 +31,12 @@ export const test = base.extend<{ micro: Micro }>({
 
 export { expect };
 
+/**
+ * The tracker versions a tag can run. Version 1 (sp.js) is what a tag gets without `version=`, so
+ * it is what most tags on client sites run; `version=2` selects cnna.js. They are different SDKs
+ * with their own init and ecommerce code, so the specs that prove the tag works run on both.
+ */
+export const TRACKER_VERSIONS = ["1", "2"] as const;
+
 /** The tag's URL on a fixture page: the query string IS the tag's configuration. */
 export const fixtureUrl = (params: Record<string, string>): string => `/?${new URLSearchParams(params).toString()}`;

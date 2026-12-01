@@ -12,7 +12,7 @@ actually received.
 
 ```sh
 bun run micro:up                                           # from the repo root; Snowplow Micro on :9090
-COLLECTOR_URL=http://localhost:4330 TEST_COLLECTOR_URL=http://localhost:4330 bun x turbo run build --filter=mediajel-tracker
+COLLECTOR_URL=//localhost:4330 TEST_COLLECTOR_URL=//localhost:4330 bun x turbo run build --filter=mediajel-tracker
 bun x turbo run e2e --filter=@mediajel/e2e
 bun run micro:down
 ```
@@ -20,6 +20,12 @@ bun run micro:down
 `COLLECTOR_URL` matters: `tests/collector.spec.ts` reads what the build baked in rather than
 overriding it at runtime, which is the only way to catch the class of bug that shipped a null
 collector to staging ([`b8b29f56`](../../)).
+
+It is written `//localhost:4330`, without a scheme, the way the production collectors are. The
+specs run on both tracker versions, and version 1 — the default, so what most client tags run —
+puts the page's protocol in front of the collector itself: given `http://localhost:4330` it posts
+to `http://http//localhost:4330/…` and nothing arrives. The build refuses a collector with a
+scheme for that reason.
 
 To poke at a fixture by hand: `bun run rig/serve.ts`, then open
 `http://localhost:4330/?appId=whatever&stimulus=woocommerce`.
@@ -50,7 +56,13 @@ its schema fails as loudly as a missing event.
 | `platforms.spec.ts` | one case per e-commerce platform, asserting the transaction it extracts |
 | `privacy.spec.ts` | GPC and DNT send **nothing** — each paired with a positive control |
 | `form-pii.spec.ts` | form tracking sends the harmless fields and never the sensitive ones |
+| `multi-tag.spec.ts` | two tags on one page each boot and send their own page view |
 | `schemas.spec.ts` | every Iglu schema the tag names resolves, before anything is sent |
+
+Everything that loads the tag runs twice, once per tracker version (`TRACKER_VERSIONS` in
+`tests/fixtures.ts`). Version 1 (sp.js) is what a tag runs unless its URL says `version=2`, so it
+is what most client sites run; version 2 is cnna.js. They are different SDKs with their own init
+and ecommerce code, and a spec that passes on one says nothing about the other.
 
 ## Adding a platform
 

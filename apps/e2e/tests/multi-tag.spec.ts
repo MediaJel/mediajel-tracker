@@ -1,4 +1,4 @@
-import { expect, fixtureUrl, test } from "./fixtures";
+import { expect, fixtureUrl, test, TRACKER_VERSIONS } from "./fixtures";
 import { GoodEvent } from "../rig/micro";
 
 /**
@@ -10,8 +10,8 @@ import { GoodEvent } from "../rig/micro";
  * (parcel-bundler/parcel#5788), so the second appId goes dark with nothing in the console. The live
  * tag is scope-hoisted and boots every copy; this is what keeps a build from quietly losing that.
  *
- * Tracker v2 like the other specs: the rig's collector carries a scheme, which v1's sp.js prefixes
- * again. Which copies boot is decided by the bundle's runtime, before either SDK is involved.
+ * Which copies boot is decided by the bundle's runtime, before either SDK is involved, but each
+ * SDK then has to keep two trackers apart on one page, so it runs on both versions.
  */
 
 const FIRST = "e2e-multi-a";
@@ -20,15 +20,17 @@ const SECOND = "e2e-multi-b";
 const pageViewFrom = (appId: string) => (events: GoodEvent[]) =>
   events.some((e) => e.event?.event_name === "page_view" && e.event?.app_id === appId);
 
-test("two tags on one page each send their own page view", async ({ page, micro }) => {
-  await page.goto(fixtureUrl({ appId: FIRST, alsoAppId: SECOND, version: "2" }));
-  await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+for (const version of TRACKER_VERSIONS) {
+  test(`two tags on one page each send their own page view (tracker v${version})`, async ({ page, micro }) => {
+    await page.goto(fixtureUrl({ appId: FIRST, alsoAppId: SECOND, version }));
+    await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
 
-  await micro.waitFor(
-    (events) => pageViewFrom(FIRST)(events) && pageViewFrom(SECOND)(events),
-    `a page view from each of ${FIRST} and ${SECOND}`,
-  );
+    await micro.waitFor(
+      (events) => pageViewFrom(FIRST)(events) && pageViewFrom(SECOND)(events),
+      `a page view from each of ${FIRST} and ${SECOND}`,
+    );
 
-  expect(await micro.bad()).toHaveLength(0);
-  expect(await micro.consistent()).toBe(true);
-});
+    expect(await micro.bad()).toHaveLength(0);
+    expect(await micro.consistent()).toBe(true);
+  });
+}

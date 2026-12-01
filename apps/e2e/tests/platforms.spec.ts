@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, test, TRACKER_VERSIONS } from "./fixtures";
 import { named } from "../rig/micro";
 
 /**
@@ -64,10 +64,14 @@ const PLATFORMS: Platform[] = [
   },
 ];
 
-for (const platform of PLATFORMS) {
-  test(`${platform.stimulus} sends its transaction`, async ({ page, micro }) => {
+// Each platform on each tracker version: the data source is shared, but what it reports goes out
+// through that version's own ecommerce code, and version 1 is what most client tags run.
+const CASES = TRACKER_VERSIONS.flatMap((version) => PLATFORMS.map((platform) => ({ version, platform })));
+
+for (const { version, platform } of CASES) {
+  test(`${platform.stimulus} sends its transaction (tracker v${version})`, async ({ page, micro }) => {
     const appId = `e2e-${platform.stimulus}`;
-    await page.goto(`/?${new URLSearchParams({ stimulus: platform.stimulus, appId, version: "2" })}`);
+    await page.goto(`/?${new URLSearchParams({ stimulus: platform.stimulus, appId, version })}`);
     await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
 
     if (platform.fire) {

@@ -1,4 +1,4 @@
-import { expect, fixtureUrl, test } from "./fixtures";
+import { expect, fixtureUrl, test, TRACKER_VERSIONS } from "./fixtures";
 import { named } from "../rig/micro";
 
 /**
@@ -16,50 +16,56 @@ import { named } from "../rig/micro";
 
 const SETTLE_MS = 3_000;
 
-test("the control: without an opt-out signal, the same page does send", async ({ page, micro }) => {
-  await page.goto(fixtureUrl({ appId: "e2e-privacy-control", version: "2" }));
+for (const version of TRACKER_VERSIONS) {
+  test.describe(`tracker v${version}`, () => {
+    test("the control: without an opt-out signal, the same page does send", async ({ page, micro }) => {
+      await page.goto(fixtureUrl({ appId: "e2e-privacy-control", version }));
 
-  const events = await micro.waitFor(named("page_view"), "a page view with no opt-out signal set");
-  expect(events[0].event?.app_id).toBe("e2e-privacy-control");
-});
+      const events = await micro.waitFor(named("page_view"), "a page view with no opt-out signal set");
+      expect(events[0].event?.app_id).toBe("e2e-privacy-control");
+    });
 
-test("Global Privacy Control stops the tag before it sends anything", async ({ page, micro }) => {
-  // GPC is a navigator property the browser sets; Chromium has no flag for it, so define it the way
-  // a GPC-enabled browser would present it, before any page script runs.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true, configurable: true });
+    test("Global Privacy Control stops the tag before it sends anything", async ({ page, micro }) => {
+      // GPC is a navigator property the browser sets; Chromium has no flag for it, so define it the way
+      // a GPC-enabled browser would present it, before any page script runs.
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true, configurable: true });
+      });
+
+      await page.goto(fixtureUrl({ appId: "e2e-privacy-gpc", version }));
+      await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+
+      // The tag loaded and chose to do nothing. Waiting it out is the only honest assertion here:
+      // there is no event to wait for, so the test has to give one time to show up and then look.
+      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+    });
+
+    test("Do Not Track stops the tag before it sends anything", async ({ page, micro }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "doNotTrack", { get: () => "1", configurable: true });
+      });
+
+      await page.goto(fixtureUrl({ appId: "e2e-privacy-dnt", version }));
+      await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+
+      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+    });
+
+    test("an opted-out visitor sends nothing even on a transaction page", async ({ page, micro }) => {
+      // The gate returns before adapters load, so the ecommerce entry points never exist. A page that
+      // would otherwise fire a sale is the case that matters most commercially, and the one most likely
+      // to be broken by someone moving the gate later.
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true, configurable: true });
+      });
+
+      await page.goto(fixtureUrl({ appId: "e2e-privacy-transaction", version, event: "transaction" }));
+      await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
+
+      expect(await page.evaluate(() => typeof (window as never as { trackTrans?: unknown }).trackTrans)).toBe(
+        "undefined",
+      );
+      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+    });
   });
-
-  await page.goto(fixtureUrl({ appId: "e2e-privacy-gpc", version: "2" }));
-  await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
-
-  // The tag loaded and chose to do nothing. Waiting it out is the only honest assertion here:
-  // there is no event to wait for, so the test has to give one time to show up and then look.
-  expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
-});
-
-test("Do Not Track stops the tag before it sends anything", async ({ page, micro }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "doNotTrack", { get: () => "1", configurable: true });
-  });
-
-  await page.goto(fixtureUrl({ appId: "e2e-privacy-dnt", version: "2" }));
-  await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
-
-  expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
-});
-
-test("an opted-out visitor sends nothing even on a transaction page", async ({ page, micro }) => {
-  // The gate returns before adapters load, so the ecommerce entry points never exist. A page that
-  // would otherwise fire a sale is the case that matters most commercially, and the one most likely
-  // to be broken by someone moving the gate later.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true, configurable: true });
-  });
-
-  await page.goto(fixtureUrl({ appId: "e2e-privacy-transaction", version: "2", event: "transaction" }));
-  await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
-
-  expect(await page.evaluate(() => typeof (window as never as { trackTrans?: unknown }).trackTrans)).toBe("undefined");
-  expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
-});
+}
