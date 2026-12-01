@@ -1,5 +1,5 @@
 import { expect, fixtureUrl, test, TRACKER_VERSIONS } from "./fixtures";
-import { named } from "../rig/micro";
+import { GoodEvent, named } from "../rig/micro";
 
 /**
  * The opt-out gate, proved in both directions.
@@ -12,9 +12,17 @@ import { named } from "../rig/micro";
  * So each opt-out case is paired with a positive control on the same page and the same build, with
  * only the signal flipped. If the control stops arriving, the suite says so instead of quietly
  * reporting that privacy still works.
+ *
+ * "Nothing" means nothing from the page under test. The test before may still have its last event
+ * on the wire when Micro is reset for this one — the control's record of itself lands a moment after
+ * its page view — and that is the control sending, not the opted-out page.
  */
 
 const SETTLE_MS = 3_000;
+
+/** The events that came from the page loaded with `appId`: by app id, or by the URL they report. */
+const sentBy = (appId: string, events: GoodEvent[]): GoodEvent[] =>
+  events.filter((e) => e.event?.app_id === appId || String(e.event?.page_url).includes(`appId=${appId}`));
 
 for (const version of TRACKER_VERSIONS) {
   test.describe(`tracker v${version}`, () => {
@@ -37,7 +45,7 @@ for (const version of TRACKER_VERSIONS) {
 
       // The tag loaded and chose to do nothing. Waiting it out is the only honest assertion here:
       // there is no event to wait for, so the test has to give one time to show up and then look.
-      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+      expect(sentBy("e2e-privacy-gpc", await micro.settle(SETTLE_MS))).toHaveLength(0);
     });
 
     test("Do Not Track stops the tag before it sends anything", async ({ page, micro }) => {
@@ -48,7 +56,7 @@ for (const version of TRACKER_VERSIONS) {
       await page.goto(fixtureUrl({ appId: "e2e-privacy-dnt", version }));
       await expect(page.locator("body")).toHaveAttribute("data-tag", "loaded");
 
-      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+      expect(sentBy("e2e-privacy-dnt", await micro.settle(SETTLE_MS))).toHaveLength(0);
     });
 
     test("an opted-out visitor sends nothing even on a transaction page", async ({ page, micro }) => {
@@ -65,7 +73,7 @@ for (const version of TRACKER_VERSIONS) {
       expect(await page.evaluate(() => typeof (window as never as { trackTrans?: unknown }).trackTrans)).toBe(
         "undefined",
       );
-      expect(await micro.settle(SETTLE_MS)).toHaveLength(0);
+      expect(sentBy("e2e-privacy-transaction", await micro.settle(SETTLE_MS))).toHaveLength(0);
     });
   });
 }
