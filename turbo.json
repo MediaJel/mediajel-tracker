@@ -3,7 +3,7 @@
   "ui": "stream",
   // Parcel inlines these into the tag bundle. Declare them so turbo's strict mode (default)
   // doesn't drop them in CI. globalEnv (not passThroughEnv) also busts the cache when they change.
-  "globalEnv": ["COLLECTOR_URL", "TEST_COLLECTOR_URL", "FRICTIONLESS_CUSTOMTAG_URL"],
+  "globalEnv": ["MJ_PRODUCTION_COLLECTOR_URL", "MJ_STAGING_COLLECTOR_URL", "FRICTIONLESS_CUSTOMTAG_URL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -26,7 +26,7 @@
     // apps/tracker's Cypress suite and needs servers) so CI can run these on their own.
     "test:unit": {},
     // The browser suite needs the tag actually built, and built against the collector the rig
-    // serves — which is why COLLECTOR_URL is in globalEnv above. Never cached: it asserts against a
+    // serves — which is why the collectors are in globalEnv above. Never cached: it asserts against a
     // live Snowplow Micro, so a cache hit would report yesterday's pipeline.
     "e2e": {
       "dependsOn": ["mediajel-tracker#build"],

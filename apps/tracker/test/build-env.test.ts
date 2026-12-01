@@ -16,9 +16,10 @@ import { checkBuildEnv } from "../scripts/build-env.mjs";
  * page's protocol in front of whatever it is given.
  */
 
+// The names both CircleCI contexts define, with the values the live tag was built with.
 const OK = {
-  COLLECTOR_URL: "//collector-azsx401.dmp.cnna.io",
-  TEST_COLLECTOR_URL: "//collector.dmp.mediajel.ninja",
+  MJ_PRODUCTION_COLLECTOR_URL: "//collector-azsx401.dmp.cnna.io",
+  MJ_STAGING_COLLECTOR_URL: "//collector.dmp.mediajel.ninja",
   FRICTIONLESS_CUSTOMTAG_URL: "https://test-custom-tags.cnna.io",
 };
 
@@ -28,35 +29,51 @@ describe("what stops a build", () => {
   });
 
   test("an unset collector is an error, and the message names the variable", () => {
-    const { errors } = checkBuildEnv({ ...OK, COLLECTOR_URL: undefined });
+    const { errors } = checkBuildEnv({ ...OK, MJ_PRODUCTION_COLLECTOR_URL: undefined });
 
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("COLLECTOR_URL is not set");
-    // The message has to carry the values, or the person reading it in CI has to go and find them.
-    expect(errors[0]).toContain("//collector-azsx401.dmp.cnna.io");
-    expect(errors[0]).toContain("//collector.dmp.mediajel.ninja");
+    expect(errors[0]).toContain("MJ_PRODUCTION_COLLECTOR_URL is not set");
+    // The message has to carry the value, or the person reading it in CI has to go and find it.
+    expect(errors[0]).toContain("MJ_PRODUCTION_COLLECTOR_URL=//collector-azsx401.dmp.cnna.io");
   });
 
   test("an unset test collector is an error too: test=true traffic would have nowhere to go", () => {
-    const { errors } = checkBuildEnv({ ...OK, TEST_COLLECTOR_URL: undefined });
+    const { errors } = checkBuildEnv({ ...OK, MJ_STAGING_COLLECTOR_URL: undefined });
 
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("TEST_COLLECTOR_URL is not set");
-    expect(errors[0]).toContain("TEST_COLLECTOR_URL=//collector.dmp.mediajel.ninja");
+    expect(errors[0]).toContain("MJ_STAGING_COLLECTOR_URL is not set");
+    expect(errors[0]).toContain("MJ_STAGING_COLLECTOR_URL=//collector.dmp.mediajel.ninja");
   });
 
   test("both unset is two errors, one per variable", () => {
-    const { errors } = checkBuildEnv({ ...OK, COLLECTOR_URL: undefined, TEST_COLLECTOR_URL: undefined });
+    const { errors } = checkBuildEnv({
+      ...OK,
+      MJ_PRODUCTION_COLLECTOR_URL: undefined,
+      MJ_STAGING_COLLECTOR_URL: undefined,
+    });
 
     expect(errors).toHaveLength(2);
   });
 
-  describe.each(["COLLECTOR_URL", "TEST_COLLECTOR_URL"])("%s", (name) => {
+  // The names a July rename introduced, which the STAGING context still holds. Nothing reads them,
+  // so they must not satisfy the check, and the message says so.
+  test("COLLECTOR_URL and TEST_COLLECTOR_URL do not stand in for the collectors", () => {
+    const { errors } = checkBuildEnv({
+      COLLECTOR_URL: "//collector-azsx401.dmp.cnna.io",
+      TEST_COLLECTOR_URL: "//collector.dmp.mediajel.ninja",
+      FRICTIONLESS_CUSTOMTAG_URL: OK.FRICTIONLESS_CUSTOMTAG_URL,
+    });
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain("COLLECTOR_URL and TEST_COLLECTOR_URL are not read");
+  });
+
+  describe.each(["MJ_PRODUCTION_COLLECTOR_URL", "MJ_STAGING_COLLECTOR_URL"])("%s", (name) => {
     test("whitespace is not a value", () => {
       expect(checkBuildEnv({ ...OK, [name]: "   " }).errors).toHaveLength(1);
     });
 
-    // `echo "COLLECTOR_URL=${SOME_UNSET_VAR}"` and friends: set, non-empty, and still nothing.
+    // `echo "MJ_PRODUCTION_COLLECTOR_URL=${SOME_UNSET_VAR}"` and friends: set, non-empty, and still nothing.
     test.each(["undefined", "null", "false", "0", '""'])(
       "the literal %p is a templating accident, not a collector",
       (value) => {
@@ -67,8 +84,8 @@ describe("what stops a build", () => {
       },
     );
 
-    // Both of these reach the collector on both tracker versions. The STAGING context held the bare
-    // host for months; a rule that refused it would have stopped every staging deploy.
+    // Both of these reach the collector on both tracker versions. A collector variable in the STAGING
+    // context held the bare host for months; a rule that refused it stopped every staging deploy.
     test.each([
       "//host.example",
       "host.example",

@@ -62,8 +62,8 @@ step("Building the tag (apps/tracker) for /tag …");
 const site = `//localhost:${process.env.PORT ?? 4321}`;
 const tag = sync(["bun", "x", "turbo", "run", "build", "--filter=mediajel-tracker"], {
   ...process.env,
-  COLLECTOR_URL: process.env.COLLECTOR_URL || site,
-  TEST_COLLECTOR_URL: process.env.TEST_COLLECTOR_URL || site,
+  MJ_PRODUCTION_COLLECTOR_URL: process.env.MJ_PRODUCTION_COLLECTOR_URL || site,
+  MJ_STAGING_COLLECTOR_URL: process.env.MJ_STAGING_COLLECTOR_URL || site,
 });
 if (tag.exitCode !== 0) {
   fail("tag build failed");

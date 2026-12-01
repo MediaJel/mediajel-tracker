@@ -14,7 +14,8 @@ import { defineConfig } from "@playwright/test";
 export const RIG_PORT = Number(process.env.RIG_PORT ?? 4330);
 const RIG_URL = `http://localhost:${RIG_PORT}`;
 /**
- * What the tag under test must be built with as COLLECTOR_URL and TEST_COLLECTOR_URL: the rig's own
+ * What the tag under test must be built with as MJ_PRODUCTION_COLLECTOR_URL and
+ * MJ_STAGING_COLLECTOR_URL: the rig's own
  * origin, written protocol-relative, the way the production collectors are. Tracker version 1 puts
  * the page's protocol in front of the collector itself, so a value with a scheme would only work
  * for version 2 tags — and the build refuses one (apps/tracker/scripts/build-env.mjs).

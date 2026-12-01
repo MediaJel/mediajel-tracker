@@ -20,8 +20,8 @@ const loadedFrom = (src: string) => {
 };
 
 beforeEach(() => {
-  process.env.COLLECTOR_URL = PRODUCTION;
-  process.env.TEST_COLLECTOR_URL = TESTING;
+  process.env.MJ_PRODUCTION_COLLECTOR_URL = PRODUCTION;
+  process.env.MJ_STAGING_COLLECTOR_URL = TESTING;
 });
 
 afterEach(() => {

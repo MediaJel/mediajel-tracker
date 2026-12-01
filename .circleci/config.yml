@@ -53,9 +53,10 @@ jobs:
       # built against it so the suite reads what the BUILD baked in. See apps/e2e/README.md.
       # Protocol-relative, like the production collectors: tracker v1 adds the page's protocol
       # itself, so a value with a scheme would reach v2 tags only, and the build refuses one.
-      COLLECTOR_URL: "//localhost:4330"
+      # The names are the ones the STAGING and PRODUCTION contexts define; this job uses no context.
+      MJ_PRODUCTION_COLLECTOR_URL: "//localhost:4330"
       # Where test=… tags send. The build refuses to run without it; the rig has one collector.
-      TEST_COLLECTOR_URL: "//localhost:4330"
+      MJ_STAGING_COLLECTOR_URL: "//localhost:4330"
     steps:
       - checkout
       # CircleCI 2.1 cannot filter on a pull request's TARGET branch, so this is the honest

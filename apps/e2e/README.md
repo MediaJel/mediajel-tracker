@@ -12,12 +12,12 @@ actually received.
 
 ```sh
 bun run micro:up                                           # from the repo root; Snowplow Micro on :9090
-COLLECTOR_URL=//localhost:4330 TEST_COLLECTOR_URL=//localhost:4330 bun x turbo run build --filter=mediajel-tracker
+MJ_PRODUCTION_COLLECTOR_URL=//localhost:4330 MJ_STAGING_COLLECTOR_URL=//localhost:4330 bun x turbo run build --filter=mediajel-tracker
 bun x turbo run e2e --filter=@mediajel/e2e
 bun run micro:down
 ```
 
-`COLLECTOR_URL` matters: `tests/collector.spec.ts` reads what the build baked in rather than
+The collector the build is given matters: `tests/collector.spec.ts` reads what the build baked in rather than
 overriding it at runtime, which is the only way to catch the class of bug that shipped a null
 collector to staging ([`b8b29f56`](../../)).
 
