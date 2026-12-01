@@ -1,19 +1,21 @@
-import { CreateSnowplowTrackerInput, SnowplowTracker } from '@mediajel/tracker-core/snowplow/types';
-import { initialize } from '@mediajel/tracker-core/snowplow/v1/init';
+import { commandsFor } from "@mediajel/tracker-core/snowplow/tracker-commands";
+import { CreateSnowplowTrackerInput, SnowplowTracker } from "@mediajel/tracker-core/snowplow/types";
+import { initialize } from "@mediajel/tracker-core/snowplow/v1/init";
 
 const createSnowplowV1Tracker = async (input: CreateSnowplowTrackerInput): Promise<SnowplowTracker> => {
+  // This tag's own tracker: what it sends below goes to no other tag on the page.
+  const tracker = commandsFor(input.appId);
+
   // Dynamically load only the handler the event needs (package-specifier form — see snowplow/tracker.ts).
-  const loadEcommerce = async () =>
-    (await import("@mediajel/tracker-core/snowplow/v1/ecommerce")).default(input);
-  const loadImpressions = async () =>
-    (await import("@mediajel/tracker-core/snowplow/v1/impressions")).default();
+  const loadEcommerce = async () => (await import("@mediajel/tracker-core/snowplow/v1/ecommerce")).default(input);
+  const loadImpressions = async () => (await import("@mediajel/tracker-core/snowplow/v1/impressions")).default(input);
 
   return {
     context: input,
     initialize,
     // Load ecommerce handler only if the event is a transaction or if no event is specified
-    ecommerce: (input.event === "transaction" || !input.event) ? (await loadEcommerce()) : undefined,
-    impressions: input.event === "impression" ? (await loadImpressions()) : undefined,
+    ecommerce: input.event === "transaction" || !input.event ? await loadEcommerce() : undefined,
+    impressions: input.event === "impression" ? await loadImpressions() : undefined,
     trackSignup: (input) => {
       const {
         uuid,
@@ -30,7 +32,7 @@ const createSnowplowV1Tracker = async (input: CreateSnowplowTrackerInput): Promi
         test,
       } = input;
 
-      window.tracker("trackSelfDescribingEvent", {
+      tracker("trackSelfDescribingEvent", {
         schema: "iglu:com.mediajel.events/sign_up/jsonschema/1-0-4",
         data: {
           uuid,
@@ -49,7 +51,7 @@ const createSnowplowV1Tracker = async (input: CreateSnowplowTrackerInput): Promi
       });
     },
     record: (input) => {
-      window.tracker("trackSelfDescribingEvent", {
+      tracker("trackSelfDescribingEvent", {
         schema: "iglu:com.mediajel.events/record/jsonschema/1-0-2",
         data: input,
       });

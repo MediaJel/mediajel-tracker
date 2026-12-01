@@ -7,6 +7,7 @@ import {
 } from "@mediajel/tracker-core/snowplow/extensions";
 import withEnsureBasketItemsOrderId from "@mediajel/tracker-core/snowplow/extensions/ensure-basket-items-order-id";
 import withRegisterThirdPartyTagsExtension from "@mediajel/tracker-core/snowplow/extensions/register-third-party-tags";
+import { exposeToPage } from "@mediajel/tracker-core/snowplow/page-api";
 import { QueryStringContext } from "@mediajel/tracker-core/types";
 import { parsePlugins } from "@mediajel/tracker-core/utils/parse-plugins";
 
@@ -35,10 +36,8 @@ const loadAdapters = async (context: QueryStringContext): Promise<void> => {
       )),
   ]);
 
-  window.trackTrans = tracker.ecommerce?.trackTransaction ?? (() => {});
-  window.trackSignUp = tracker.trackSignup;
-  window.addToCart = tracker.ecommerce?.trackAddToCart ?? (() => {});
-  window.removeFromCart = tracker.ecommerce?.trackRemoveFromCart ?? (() => {});
+  // window.trackTrans, trackSignUp, addToCart and removeFromCart: one set per page, joined by every tag.
+  exposeToPage(tracker);
 
   switch (context.event) {
     case "transaction":

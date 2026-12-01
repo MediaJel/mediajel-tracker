@@ -1,5 +1,6 @@
 import { isNonSensitiveFormField } from "@mediajel/tracker-core/snowplow/form-pii-filter";
 import logger from "@mediajel/tracker-core/logger";
+import { commandsFor } from "@mediajel/tracker-core/snowplow/tracker-commands";
 import { SnowplowTrackerInitializeInput } from "@mediajel/tracker-core/snowplow/types";
 
 export const initialize = ({ appId, collector, event, sdkUrl }: SnowplowTrackerInitializeInput) => {
@@ -35,7 +36,8 @@ export const initialize = ({ appId, collector, event, sdkUrl }: SnowplowTrackerI
   });
   // Second tracker for new pipeline collector.
   // Disabled: intended for testing the new pipeline collector, so events are not
-  // double-sent in normal operation.
+  // double-sent in normal operation. The commands below name this tag's tracker, so a second
+  // tracker would have to be named in them too before it received anything.
   // window.tracker("newTracker", `${appId}_v2`, process.env.COLLECTOR_URL, {
   //   appId,
   //   postPath: "/analytics/track",
@@ -45,14 +47,18 @@ export const initialize = ({ appId, collector, event, sdkUrl }: SnowplowTrackerI
   //   respectDoNotTrack: false,
   //   eventMethod: "post",
   // });
-  window.tracker("enableActivityTracking", {
+
+  // Everything from here on is for this tag's tracker only (see tracker-commands.ts).
+  const tracker = commandsFor(appId);
+
+  tracker("enableActivityTracking", {
     minimumVisitLength: 30,
     heartbeatDelay: 10,
   });
-  window.tracker("trackPageView");
+  tracker("trackPageView");
   // Exclude PII/sensitive fields (email, password, phone, payment…) from form capture (v3 form plugin).
-  window.tracker("enableFormTracking", { options: { fields: { filter: isNonSensitiveFormField } } });
-  window.tracker("enableErrorTracking", {
+  tracker("enableFormTracking", { options: { fields: { filter: isNonSensitiveFormField } } });
+  tracker("enableErrorTracking", {
     filter: (errorEvent: ErrorEvent) => errorEvent.hasOwnProperty("message"),
   });
 
@@ -61,6 +67,6 @@ export const initialize = ({ appId, collector, event, sdkUrl }: SnowplowTrackerI
    * Enabling this for impressions will cause click tracking to break
    */
   if (event !== "impression") {
-    window.tracker("enableLinkClickTracking");
+    tracker("enableLinkClickTracking");
   }
 };

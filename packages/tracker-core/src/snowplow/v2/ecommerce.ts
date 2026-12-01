@@ -1,13 +1,16 @@
+import { commandsFor } from "@mediajel/tracker-core/snowplow/tracker-commands";
 import { CreateSnowplowTrackerInput, SnowplowTrackerEcommerceEvents } from "@mediajel/tracker-core/snowplow/types";
 
 const createSnowplowV2TrackerEcommerceEventsHandlers = (
   input: CreateSnowplowTrackerInput,
 ): SnowplowTrackerEcommerceEvents => {
   const { appId, retailId, environment } = input;
+  // This tag's own tracker: an order it reports is recorded once, under this tag alone.
+  const tracker = commandsFor(appId);
 
   return {
     trackTransaction(input) {
-      window.tracker(`addTrans`, {
+      tracker(`addTrans`, {
         orderId: input.id,
         affiliation: input.affiliateId || (retailId ?? appId),
         total: input.total,
@@ -32,7 +35,7 @@ const createSnowplowV2TrackerEcommerceEventsHandlers = (
       });
 
       input.items.forEach((item) => {
-        window.tracker(`addItem`, {
+        tracker(`addItem`, {
           orderId: item.orderId,
           sku: item.sku,
           name: item.name,
@@ -43,10 +46,10 @@ const createSnowplowV2TrackerEcommerceEventsHandlers = (
         });
       });
 
-      window.tracker(`trackTrans`);
+      tracker(`trackTrans`);
     },
     trackAddToCart(input) {
-      window.tracker("trackAddToCart", {
+      tracker("trackAddToCart", {
         sku: input.sku,
         name: input.name,
         category: input.category,
@@ -56,7 +59,7 @@ const createSnowplowV2TrackerEcommerceEventsHandlers = (
       });
     },
     trackRemoveFromCart(input) {
-      window.tracker("trackRemoveFromCart", {
+      tracker("trackRemoveFromCart", {
         sku: input.sku,
         name: input.name,
         category: input.category,

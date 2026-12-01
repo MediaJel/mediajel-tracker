@@ -25,7 +25,22 @@ const createElementForTag = (type: string, tagWithMacros: string) => {
   }
 };
 
+// The tags a page registers belong to the page, not to any one MediaJel tag. When one report is
+// handed to several tags (page-api.ts), the first fires them and the rest are run through this, so
+// the page's tags still fire once per report.
+let silenced = false;
+
+export const withoutThirdPartyTags = (run: () => void): void => {
+  silenced = true;
+  try {
+    run();
+  } finally {
+    silenced = false;
+  }
+};
+
 const processTags = (tags: Array<{ tag: string; type: string }>, placeholders: Record<string, string>) => {
+  if (silenced) return;
   tags?.forEach(({ tag, type }) => {
     const tagWithMacros = replaceMacros(tag, placeholders);
     createElementForTag(type, tagWithMacros);
