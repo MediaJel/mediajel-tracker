@@ -1,0 +1,13 @@
+{
+  "extends": "@parcel/config-default",
+  // Minify with terser, not the default swc. Parcel wraps every chunk in (function () { … })(), and
+  // the tag's chunks are classic scripts on the client's page, so that wrapper is all that keeps a
+  // chunk's names out of the page's global scope. @swc/core 1.15 (what bun resolves for Parcel's
+  // "^1.3.36") strips it: chunks then redefine each other's minified names (t, r, e) — one chunk's
+  // parcelRequire becomes another's export helper — and data sources fail to load. Terser keeps the
+  // wrapper whatever swc version is installed. See apps/e2e/tests/multi-tag.spec.ts for why the tag
+  // must be scope-hoisted at all.
+  "optimizers": {
+    "*.{js,mjs,cjs}": ["@parcel/optimizer-terser"]
+  }
+}
