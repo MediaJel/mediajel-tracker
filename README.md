@@ -265,7 +265,7 @@ When one of our tags sees a Google Ads click ID in the page URL (`gclid`, `gbrai
 for Google's 90-day click window and carries it to every next route through to checkout, so the Google Ads conversion
 fired at checkout is attributed to the ad click.
 
-For now it runs only on the sites of our Google Ads clients, listed in
+For now it runs only on the sites of our current paid search, display and SEO clients, listed in
 [`packages/tracker-core/src/google-click-ids/allowed-sites.ts`](packages/tracker-core/src/google-click-ids/allowed-sites.ts)
 (each site and its subdomains, and menus embedded in them); any other tag opts in with `clickIds=true`. The entry
 script carries only that check: the rest is its own chunk, downloaded only where it runs.
