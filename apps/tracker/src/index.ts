@@ -6,6 +6,7 @@ import { getAppIdTags } from "@mediajel/tracker-core/utils/get-appId-tags";
 import getContext from "@mediajel/tracker-core/utils/get-context";
 import { getCustomTags } from "@mediajel/tracker-core/utils/get-custom-tags";
 import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
+import { removeDisabledParams, resolveOverrides } from "@mediajel/tracker-core/utils/resolve-overrides";
 import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
 (async (): Promise<void> => {
@@ -24,45 +25,28 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
     await getCustomTags();
     await getAppIdTags(context.appId);
 
-    let overrides = {};
-
-    if (window.overrides) {
-      if (Array.isArray(window.overrides)) {
-        // Find matching override by appId or tag (old array format)
-        const matchingOverride = window.overrides.find(
-          (override) => override.tag === context.appId || override.appId === context.appId,
-        );
-        logger.debug(`Using default overrides for appId: ${context.appId}`);
-        if (matchingOverride) {
-          overrides = matchingOverride;
-        }
-      } else if (typeof window.overrides === "object" && window.overrides !== null) {
-        // New format: window.overrides is an object with appId properties
-        if (context.appId && window.overrides[context.appId]) {
-          overrides = window.overrides[context.appId];
-          logger.debug(`Using New Array overrides for appId: ${context.appId}`);
-        } else {
-          // Backwards compatibility for single object override
-          overrides = window.overrides;
-          logger.debug(`Using default single overrides for appId: ${context.appId}`);
-        }
-      }
-    } else {
-      // Default fallback behavior
-      overrides = {
-        ...(context["s3.pv"] ? {} : { "s3.pv": "00000" }),
-        ...(context["s3.tr"] ? {} : { "s3.tr": "00000" }),
-      };
-      logger.debug(`Using default fallback overrides for appId: ${context.appId}`);
-    }
-
-    const modifiedContext = { ...context, ...overrides };
+    // Resolved after the tags above, since the appId tag is what usually sets window.overrides.
+    const {
+      context: modifiedContext,
+      removed,
+      skipped,
+    } = removeDisabledParams({ ...context, ...resolveOverrides(window.overrides, context) });
 
     // Re-apply the logging flag now that window.overrides are merged, so logs can be
     // toggled per-appId via overrides too. The query-string value is already live from
     // logger module-init (earliest point); this only changes things when an override
     // sets `logs`. Opt-out default: logging stays on unless explicitly "false".
     setLoggingEnabled(modifiedContext.logs !== "false");
+
+    // Said only now, so a tag whose overrides turn logging off stays silent about these too.
+    if (removed.length > 0) {
+      logger.debug(`Disabled by overrides for appId: ${modifiedContext.appId}: ${removed.join(", ")}`);
+    }
+    if (skipped.length > 0) {
+      logger.debug(
+        `Not disabled for appId: ${modifiedContext.appId} (required by the tag, or not set on it): ${skipped.join(", ")}`,
+      );
+    }
 
     if (modifiedContext.enable === "false") {
       logger.debug("Tag has been disabled. Reach out to your pixel provider for more information.");

@@ -36,6 +36,8 @@
        * ?stimulus=<name>  fixtures/stimuli/<name>.json — what this page pretends to be
        * ?alsoAppId=<id>    a second copy of the tag with this appId, as on a client page that
        *                    carries two MediaJel tags
+       * ?overrides=<json>  what the page has on window.overrides when the tag loads: one tag's
+       *                    overrides, an object keyed by appId, or the legacy array
        * every other query parameter is passed through to the tag's own script URL.
        */
       (async () => {
@@ -44,6 +46,9 @@
         params.delete("stimulus");
         const alsoAppId = params.get("alsoAppId");
         params.delete("alsoAppId");
+        const overrides = params.get("overrides");
+        params.delete("overrides");
+        if (overrides) window.overrides = JSON.parse(overrides);
 
         if (stimulusName) {
           const stimulus = await fetch(`/stimuli/${stimulusName}.json`).then((r) => r.json());
