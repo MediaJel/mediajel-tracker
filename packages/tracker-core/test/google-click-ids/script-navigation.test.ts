@@ -1,53 +1,39 @@
 /**
  * Navigations a page starts from script (packages/tracker-core/src/google-click-ids/script-navigation.ts): window.open and, through
- * the Navigation API, location.href = … / location.assign / location.replace. A fake window records what was opened or
- * navigated to; navigate() dispatches a Navigation API event and reports whether it was cancelled.
+ * the Navigation API, location.href = … / location.assign / location.replace. A fake window records what was opened;
+ * its Navigation API is a fake (test/support/fake-navigation.ts): navigate() starts a navigation, reports whether it was
+ * cancelled, and `went` records where the page went, so a navigation redone with the click is seen going through.
  */
 import { describe, expect, test } from "bun:test";
 
 import { decorateScriptNavigations } from "../../src/google-click-ids/script-navigation";
+import { fakeNavigation } from "../support/fake-navigation";
 
 const G = "EAIaIQobChMItestGclid_1-2";
+const MENU = "https://shop.store.example/menu";
 const scope = { hostname: "www.landing.example", cookieDomain: "landing.example", carryInUrl: true };
 
 const fakeWindow = ({ navigationApi = true } = {}) => {
+  const page = fakeNavigation();
   const opened: unknown[][] = [];
-  const navigatedTo: { method: string; url: string }[] = [];
-  const navigateListeners: ((event: any) => void)[] = [];
   const win: any = {
-    location: {
-      href: "https://www.landing.example/deals",
-      assign: (url: string) => navigatedTo.push({ method: "assign", url }),
-      replace: (url: string) => navigatedTo.push({ method: "replace", url }),
-    },
+    location: { href: "https://www.landing.example/deals", ...page.location },
     open: (...args: unknown[]) => {
       opened.push(args);
       return { name: "popup" };
     },
   };
-  if (navigationApi) win.navigation = { addEventListener: (type: string, fn: any) => type === "navigate" && navigateListeners.push(fn) };
-  const navigate = (url: string, overrides: Record<string, unknown> = {}): boolean => {
-    let cancelled = false;
-    const event = {
-      cancelable: true,
-      userInitiated: false,
-      formData: null,
-      downloadRequest: null,
-      hashChange: false,
-      navigationType: "push",
-      destination: { url, sameDocument: false },
-      preventDefault: () => (cancelled = true),
-      ...overrides,
-    };
-    navigateListeners.forEach((fn) => fn(event));
-    return cancelled;
-  };
-  return { win, opened, navigatedTo, navigate };
+  if (navigationApi) win.navigation = page.navigation;
+  return { ...page, win, opened };
 };
 
 const install = (getIds: () => any = () => ({ gclid: G }), options = {}) => {
   const page = fakeWindow(options);
-  decorateScriptNavigations(page.win, getIds, scope);
+  // The carrier's source: the click (or null) and the rules, asked for when the page navigates.
+  decorateScriptNavigations(page.win, () => {
+    const ids = getIds();
+    return ids ? { ids, scope } : null;
+  });
   return page;
 };
 
@@ -87,26 +73,26 @@ describe("navigations started by script (Navigation API)", () => {
   test("location.href = another site: the navigation is cancelled and redone with the click added", () => {
     const page = install();
     expect(page.navigate("https://shop.store.example/menu?x=1#top")).toBe(true);
-    expect(page.navigatedTo).toEqual([{ method: "assign", url: `https://shop.store.example/menu?x=1&gclid=${G}#top` }]);
+    expect(page.went).toEqual([{ type: "push", url: `https://shop.store.example/menu?x=1&gclid=${G}#top` }]);
   });
 
   test("Safari marks a script navigation inside a click handler as user-initiated; with no element behind it, it's still carried", () => {
     const page = install();
-    expect(page.navigate("https://shop.store.example/menu", { userInitiated: true, sourceElement: null })).toBe(true);
-    expect(page.navigatedTo).toEqual([{ method: "assign", url: `https://shop.store.example/menu?gclid=${G}` }]);
+    expect(page.navigate(MENU, { userInitiated: true, sourceElement: null })).toBe(true);
+    expect(page.went).toEqual([{ type: "push", url: `${MENU}?gclid=${G}` }]);
   });
 
   test("a navigation a link or form element started is left to the link rules", () => {
     const page = install();
-    expect(page.navigate("https://shop.store.example/menu", { userInitiated: true, sourceElement: { tagName: "A" } })).toBe(false);
-    expect(page.navigate("https://shop.store.example/menu", { userInitiated: false, sourceElement: { tagName: "FORM" } })).toBe(false);
-    expect(page.navigatedTo).toEqual([]);
+    expect(page.navigate(MENU, { userInitiated: true, sourceElement: { tagName: "A" } })).toBe(false);
+    expect(page.navigate(MENU, { userInitiated: false, sourceElement: { tagName: "FORM" } })).toBe(false);
+    expect(page.went.map((went) => went.url)).toEqual([MENU, MENU]);
   });
 
   test("location.replace(…) is redone as a replace", () => {
     const page = install();
-    expect(page.navigate("https://shop.store.example/menu", { navigationType: "replace" })).toBe(true);
-    expect(page.navigatedTo).toEqual([{ method: "replace", url: `https://shop.store.example/menu?gclid=${G}` }]);
+    expect(page.navigate(MENU, { navigationType: "replace" })).toBe(true);
+    expect(page.went).toEqual([{ type: "replace", url: `${MENU}?gclid=${G}` }]);
   });
 
   test.each([
@@ -118,32 +104,32 @@ describe("navigations started by script (Navigation API)", () => {
     ["a change within the page", { destination: { url: "https://www.landing.example/deals#faq", sameDocument: true } }],
     ["a hash change", { hashChange: true }],
     ["a navigation that can't be cancelled", { cancelable: false }],
+    ["a navigation the page's own code already cancelled", { defaultPrevented: true }],
   ])("leaves %s alone", (_, overrides) => {
     const page = install();
-    expect(page.navigate("https://shop.store.example/menu", overrides)).toBe(false);
-    expect(page.navigatedTo).toEqual([]);
+    expect(page.navigate(MENU, overrides)).toBe(false);
+    expect(JSON.stringify(page.went)).not.toContain("gclid");
   });
 
   test("a URL that already carries a click ID passes through, so the redone navigation isn't caught again", () => {
     const page = install();
-    expect(page.navigate(`https://shop.store.example/menu?gclid=${G}`)).toBe(false);
+    expect(page.navigate(`${MENU}?gclid=${G}`)).toBe(false);
   });
 
   test("if redoing the navigation fails, it goes ahead to the original URL rather than stopping", () => {
     const page = install();
-    let calls = 0;
+    const tried: string[] = [];
     page.win.location.assign = (url: string) => {
-      calls += 1;
-      if (calls === 1) throw new Error("blocked");
-      page.navigatedTo.push({ method: "assign", url });
+      tried.push(url);
+      if (tried.length === 1) throw new Error("blocked");
     };
-    page.navigate("https://shop.store.example/menu");
-    expect(page.navigatedTo).toEqual([{ method: "assign", url: "https://shop.store.example/menu" }]);
+    page.navigate(MENU);
+    expect(tried).toEqual([`${MENU}?gclid=${G}`, MENU]);
   });
 
   test("without a click, or in a browser without the Navigation API, nothing changes", () => {
     const page = install(() => null);
-    expect(page.navigate("https://shop.store.example/menu")).toBe(false);
+    expect(page.navigate(MENU)).toBe(false);
     expect(() => install(undefined, { navigationApi: false })).not.toThrow();
   });
 });

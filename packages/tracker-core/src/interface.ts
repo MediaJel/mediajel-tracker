@@ -49,7 +49,10 @@ declare global {
     transactionEmail?: unknown;
     mj_liquidm_click_macros?: unknown;
     // The Navigation API (not in lib.dom yet); listeners declare the event shape they read (see script-navigation.ts).
-    navigation?: { addEventListener: <E = Event>(type: string, cb: (e: E) => void) => void };
+    navigation?: {
+      addEventListener: <E = Event>(type: string, cb: (e: E) => void) => void;
+      removeEventListener?: <E = Event>(type: string, cb: (e: E) => void) => void;
+    };
     "$sl"?: { cartReview?: { form?: { name?: string } } };
 
     // --- Exposed only by the `exercise` environment (apps/integrations Exercises feature) ---

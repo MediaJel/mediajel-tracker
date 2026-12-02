@@ -58,6 +58,7 @@ its schema fails as loudly as a missing event.
 | `form-pii.spec.ts` | form tracking sends the harmless fields and never the sensitive ones |
 | `multi-tag.spec.ts` | two tags on one page each send every signal **once**, under their own app id: page view, orders a data source finds, and what the page reports through `window.trackTrans`, `trackSignUp` and the cart functions |
 | `schemas.spec.ts` | every Iglu schema the tag names resolves, before anything is sent |
+| `click-ids.spec.ts` | a landing page that sends the visitor on to a store on another site (script redirect, meta refresh, a button tapped at once, a link, `window.open`) carries the Google Ads click there, even with the click-ID chunk arriving late; and carries **nothing** without `clickIds=true` or the rollout list, with `decorateLinks=false`, `clickIds=false` overrides, consent denying `ad_storage` or GPC. Reads no pipeline, so it needs no Micro |
 
 Everything that loads the tag runs twice, once per tracker version (`TRACKER_VERSIONS` in
 `tests/fixtures.ts`). Version 1 (sp.js) is what a tag runs unless its URL says `version=2`, so it

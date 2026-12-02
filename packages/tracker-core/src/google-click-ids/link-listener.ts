@@ -3,8 +3,7 @@
  * load and only links a visitor actually follows change. Listeners are capture-phase and passive; a failure here is
  * swallowed so it can never break the site's click handling.
  */
-import { ClickIds } from "./click-ids";
-import { decorateHref, PageScope } from "./decorate";
+import { Carry, CarrySource, decorateHref } from "./decorate";
 
 // contextmenu included: "Open link in new tab" from the context menu should carry the click too.
 const ACTIVATION_EVENTS = ["mousedown", "touchstart", "auxclick", "click", "contextmenu"];
@@ -38,19 +37,19 @@ const linkToDecorate = (event: Event): Link | null => {
   return link;
 };
 
-const decorateLink = (link: Link, ids: ClickIds | null, scope: PageScope): void => {
+const decorateLink = (link: Link, carry: Carry | null, pageUrl: string | undefined): void => {
   const raw = link.getAttribute("href");
-  if (raw === null || !ids) return;
-  const decorated = decorateHref(raw, link.href, ids, scope);
+  if (raw === null || !carry) return;
+  const decorated = decorateHref(raw, link.href, carry.ids, { ...carry.scope, pageUrl });
   if (decorated && decorated !== raw) link.setAttribute("href", decorated);
 };
 
-export const installLinkDecoration = (doc: Document, getIds: () => ClickIds | null, scope: PageScope): void => {
+export const installLinkDecoration = (doc: Document, source: CarrySource): void => {
   const decorate = (event: Event) => {
     try {
       const link = linkToDecorate(event);
       // Read the page URL at click time: an SPA may have changed routes since the listener was installed.
-      if (link) decorateLink(link, getIds(), { ...scope, pageUrl: doc.location ? doc.location.href : undefined });
+      if (link) decorateLink(link, source(), doc.location ? doc.location.href : undefined);
     } catch {
       // never let decoration interfere with the visitor's click
     }
