@@ -342,6 +342,26 @@ env var (`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in
 <script src="https://tags.cnna.io/?appId=my-app-id&environment=jane"></script>
 ```
 
+An override can also switch off something the tag's own URL asks for. Set `disabledParams` to a
+comma-separated list of parameter names and the tag runs as if it had never carried them:
+
+```html
+<script>
+  window.overrides = {
+    "my-app-id": { disabledParams: "plugin,conversionId,conversionLabel" },
+  };
+</script>
+<script src="https://tags.cnna.io/?appId=my-app-id&plugin=googleAds&conversionId=AW-10963714894&conversionLabel=LABEL"></script>
+```
+
+- Names are matched exactly, and an alias is a separate parameter: to switch off a LiquidM segment,
+  list whichever of `segmentId` / `s1` the tag carries (likewise `plugin` / `plugins`, `s2.pv` / `s2`,
+  `s3.pv` / `s3`).
+- `appId`, `collector` and `version` are never removed.
+- With logging on, the console names what was removed (`Disabled by overrides…`) and what was listed
+  but left alone (`Not disabled…`).
+- To switch the whole tag off, use `enable: "false"` instead.
+
 ### Examples
 
 ```html
