@@ -1,5 +1,6 @@
 {
-  "extends": "@mediajel/tsconfig/base.json",
+  "//extends": "A path, not the @mediajel/tsconfig package name. Parcel 2.12 resolves a package name through bun's workspace symlink, and its path cache has a race there that can fail a build when many files resolve at once (CircleCI job 1230). Parcel 2.13 fixed the race.",
+  "extends": "../../packages/tsconfig/base.json",
   "compilerOptions": {
     "paths": {
       "src/*": ["./src/*"],

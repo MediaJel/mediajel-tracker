@@ -1,5 +1,6 @@
 {
-  "extends": "@mediajel/tsconfig/base.json",
+  "//extends": "A path, not the package name, because Parcel reads this file: see apps/tracker/tsconfig.json.",
+  "extends": "../tsconfig/base.json",
   "compilerOptions": {
     "paths": {
       "@mediajel/tracker-core/*": ["./src/*"]
