@@ -22,11 +22,13 @@
 - [Tag parameters](#tag-parameters)
   - [Core](#core)
   - [E-commerce](#e-commerce)
+  - [Sign-up](#sign-up)
   - [Plugins](#plugins)
   - [Google Ads click IDs (rollout list)](#google-ads-click-ids-rollout-list)
   - [Impressions / DSP macros](#impressions--dsp-macros)
   - [Audience segments](#audience-segments)
   - [Control & debugging](#control--debugging)
+  - [Accepted but not used](#accepted-but-not-used)
   - [`window.overrides`](#windowoverrides)
   - [Examples](#examples)
 - [Runtime `window.*` API](#runtime-window-api)
@@ -205,9 +207,12 @@ cd apps/tracker && bun run dev
 ## Tag parameters
 
 The tag reads **all** of its configuration from the script URL's query string
-([`get-context.ts`](packages/tracker-core/src/utils/get-context.ts)). The authoritative list of keys
-is the `QueryStringParams` type in
-[`packages/tracker-core/src/types.ts`](packages/tracker-core/src/types.ts).
+([`get-context.ts`](packages/tracker-core/src/utils/get-context.ts)). The keys are typed as
+`QueryStringParams` in [`packages/tracker-core/src/types.ts`](packages/tracker-core/src/types.ts). A page
+can change any of them for one tag with [`window.overrides`](#windowoverrides).
+
+The **Code** column links to the line that reads each param. If a later change has moved a line, search
+the linked file for the param's name.
 
 ```html
 <script src="https://tags.cnna.io/?appId=APP_ID_HERE&environment=CART_PLATFORM&test=true"></script>
@@ -215,39 +220,99 @@ is the `QueryStringParams` type in
 
 ### Core
 
-| Param | Required | Default | Description |
-|---|---|---|---|
-| `appId` | ✅ | — | Account/advertiser the events are attributed to. Loading the tag triggers a pageview. |
-| `mediajelAppId` | — | — | Legacy alias for `appId`. |
-| `environment` | — | `production` | Platform integration(s) to load. Comma-separate for multiple, e.g. `jane,training`. |
-| `event` | — | — | `impression` \| `transaction` \| `signup`. Omit for pageview-only. |
-| `test` | — | — | `test=true` routes events to the **test** collector (`MJ_STAGING_COLLECTOR_URL`; the staging collector) instead of production. Any non-empty value counts, `test=false` included. |
-| `version` | — | `1` | Snowplow tracker version (`1` or `2`). |
+| Param | Required | Default | Description | Code |
+|---|---|---|---|---|
+| `appId` | ✅ | — | Account/advertiser the events are attributed to, and the name of this tag's Snowplow tracker. Loading the tag sends a pageview. | [`get-context.ts:19`](packages/tracker-core/src/utils/get-context.ts#L19), [`apps/tracker/src/index.ts:53`](apps/tracker/src/index.ts#L53) |
+| `mediajelAppId` | — | — | Legacy alias for `appId`, used when `appId` is missing. | [`get-context.ts:19`](packages/tracker-core/src/utils/get-context.ts#L19) |
+| `environment` | — | `production` | The platform data source(s) that report orders and cart events ([values below](#environment-values)). Comma-separate for more than one, e.g. `jane,training`. Sent with each transaction as `cart`. An unknown value, `production` included, loads no data source (the page can still report orders through `window.trackTrans`). With `event=impression` it names the DSP instead ([Impressions](#impressions--dsp-macros)). | [`get-context.ts:21`](packages/tracker-core/src/utils/get-context.ts#L21), [`adapters/ecommerce.ts:23`](apps/tracker/src/adapters/ecommerce.ts#L23), [`v2/ecommerce.ts:27`](packages/tracker-core/src/snowplow/v2/ecommerce.ts#L27) |
+| `event` | — | — | What the tag does besides the pageview: `transaction` (the same as leaving it out) loads the `environment` data sources; `impression` sends a DSP impression; `signup` sends a sign-up built from the tag's [sign-up params](#sign-up). | [`adapters/index.ts:42`](apps/tracker/src/adapters/index.ts#L42), [`v2/tracker.ts:17`](packages/tracker-core/src/snowplow/v2/tracker.ts#L17) |
+| `test` | — | — | `test=true` routes events to the **test** collector (`MJ_STAGING_COLLECTOR_URL`; the staging collector) instead of production. Any non-empty value counts, `test=false` included. | [`get-context.ts:26`](packages/tracker-core/src/utils/get-context.ts#L26) |
+| `version` | — | `1` | Snowplow tracker version: `1` loads Snowplow's `sp.js`; any other value (use `2`) loads `cnna.js`. | [`get-context.ts:20`](packages/tracker-core/src/utils/get-context.ts#L20), [`snowplow/tracker.ts:13`](packages/tracker-core/src/snowplow/tracker.ts#L13) |
 
-Supported `environment` values come from `packages/tracker-environments` and include `jane`,
-`shopify`, `woocommerce`, `magento`, `lightspeed`, `square`, `bigcommerce`, `ecwid`, `wix`,
-`dutchie` (`dutchie-iframe`, `dutchie-subdomain`, `dutchieplus`), `blaze`, `meadow`, `olla`,
-`leafly`, `greenrush`, `grassdoor`, `tymber`, `sweed`, `webjoint`, `weave`, plus `training` /
-`exercise` (used by the training site). See the package for the full list.
+#### `environment` values
+
+Each value links to its data source;
+[`adapters/ecommerce.ts`](apps/tracker/src/adapters/ecommerce.ts#L28) loads it:
+[`bigcommerce`](packages/tracker-environments/src/environment-data-sources/bigcommerce.ts),
+[`blaze`](packages/tracker-environments/src/environment-data-sources/blaze.ts),
+[`buddi`](packages/tracker-environments/src/environment-data-sources/buddi.ts),
+[`carrot`](packages/tracker-environments/src/environment-data-sources/carrot.ts),
+[`dispense`](packages/tracker-environments/src/environment-data-sources/dispense.ts),
+[`drupal`](packages/tracker-environments/src/environment-data-sources/drupal.ts),
+[`dutchie`](packages/tracker-environments/src/environment-data-sources/dutchie.ts),
+[`dutchie-iframe`](packages/tracker-environments/src/environment-data-sources/dutchie-iframe.ts),
+[`dutchie-subdomain`](packages/tracker-environments/src/environment-data-sources/dutchie-subdomain.ts),
+[`dutchieplus`](packages/tracker-environments/src/environment-data-sources/dutchie-plus.ts),
+[`ecwid`](packages/tracker-environments/src/environment-data-sources/ecwid.ts),
+[`evenue`](packages/tracker-environments/src/environment-data-sources/evenue.ts),
+[`flowhub`](packages/tracker-environments/src/environment-data-sources/flowhub.ts),
+[`foxy`](packages/tracker-environments/src/environment-data-sources/foxy.ts),
+[`grassdoor`](packages/tracker-environments/src/environment-data-sources/grassdoor.ts),
+[`greenrush`](packages/tracker-environments/src/environment-data-sources/greenrush.ts),
+[`iqmetrix`](packages/tracker-environments/src/environment-data-sources/iqmetrix.ts),
+[`jane`](packages/tracker-environments/src/environment-data-sources/jane.ts),
+[`leafly`](packages/tracker-environments/src/environment-data-sources/leafly.ts),
+[`lightspeed`](packages/tracker-environments/src/environment-data-sources/lightspeed.ts),
+[`magento`](packages/tracker-environments/src/environment-data-sources/magento.ts),
+[`meadow`](packages/tracker-environments/src/environment-data-sources/meadow.ts),
+[`olla`](packages/tracker-environments/src/environment-data-sources/olla.ts),
+[`posabit`](packages/tracker-environments/src/environment-data-sources/posabit.ts),
+[`shopify`](packages/tracker-environments/src/environment-data-sources/shopify.ts),
+[`square`](packages/tracker-environments/src/environment-data-sources/square.ts),
+[`sticky-leaf`](packages/tracker-environments/src/environment-data-sources/sticky-leaf.ts),
+[`sweed`](packages/tracker-environments/src/environment-data-sources/sweed.ts),
+[`thirdparty`](packages/tracker-environments/src/environment-data-sources/thirdparty.ts),
+[`ticketmaster`](packages/tracker-environments/src/environment-data-sources/ticketmaster.ts),
+[`ticketure`](packages/tracker-environments/src/environment-data-sources/ticketure.ts),
+[`tnew`](packages/tracker-environments/src/environment-data-sources/tnew.ts),
+[`treez`](packages/tracker-environments/src/environment-data-sources/treez.ts),
+[`tymber`](packages/tracker-environments/src/environment-data-sources/tymber.ts),
+[`weave`](packages/tracker-environments/src/environment-data-sources/weave.ts),
+[`webjoint`](packages/tracker-environments/src/environment-data-sources/webjoint.ts),
+[`wefunder`](packages/tracker-environments/src/environment-data-sources/wefunder.ts),
+[`wix`](packages/tracker-environments/src/environment-data-sources/wix.ts),
+[`woocommerce`](packages/tracker-environments/src/environment-data-sources/woocommerce.ts),
+[`yotpo`](packages/tracker-environments/src/environment-data-sources/yotpo.ts),
+plus [`training`](packages/tracker-environments/src/environment-data-sources/training.ts) and
+[`exercise`](packages/tracker-environments/src/environment-data-sources/exercise.ts) (used by the
+training site).
 
 ### E-commerce
 
-| Param | Required | Default | Description |
-|---|---|---|---|
-| `retailId` | — | — | Retail location id. Must persist from the first visit through checkout. |
+| Param | Required | Default | Description | Code |
+|---|---|---|---|---|
+| `retailId` | — | — | Retail location id, sent as the transaction's `affiliation` when the order has no `affiliateId` of its own (without either, `appId` is sent). Must persist from the first visit through checkout. | [`v1/ecommerce.ts:16`](packages/tracker-core/src/snowplow/v1/ecommerce.ts#L16), [`v2/ecommerce.ts:15`](packages/tracker-core/src/snowplow/v2/ecommerce.ts#L15) |
+
+### Sign-up
+
+With `event=signup`, the tag sends one `sign_up` event as it loads, built from these params of its own
+(all optional): `uuid`, `firstName`, `lastName`, `gender`, `emailAddress`, `hashedEmailAddress`,
+`address`, `city`, `state`, `phoneNumber`, `advertiser` and `test`
+([`adapters/index.ts:50`](apps/tracker/src/adapters/index.ts#L50),
+[`v1/tracker.ts:19`](packages/tracker-core/src/snowplow/v1/tracker.ts#L19),
+[`v2/tracker.ts:19`](packages/tracker-core/src/snowplow/v2/tracker.ts#L19)). They travel in the script
+URL, where anyone who views the page can read them; `hashedEmailAddress` keeps a plain email out of it.
+A page can also report a sign-up itself with [`window.trackSignUp`](#runtime-window-api), which takes
+the same fields.
 
 ### Plugins
 
 Enable one or more plugins with a comma-separated `plugin` list, e.g. `plugin=googleAds,bingAds`.
-`plugins=` is accepted as an alias of `plugin=`.
+`plugins=` is accepted as an alias of `plugin=`. Names are matched without regard to case, and unknown
+names are ignored ([`parse-plugins.ts:9`](packages/tracker-core/src/utils/parse-plugins.ts#L9)). Each
+plugin is its own chunk, downloaded only by a tag that names it
+([`adapters/index.ts:29`](apps/tracker/src/adapters/index.ts#L29)).
 
 **Google Ads** (`plugin=googleAds`):
 
-| Param | Required | Description |
-|---|---|---|
-| `conversionId` | ✅ | Google Ads conversion id, e.g. `AW-XXXXXXXXXX` (the `AW-` prefix is added if missing). |
-| `conversionLabel` | ✅ | Conversion label from the Google Ads "Conversions" tab. |
-| `crossDomainSites` | — | Comma-separated domains for cross-domain conversion tracking. |
+| Param | Required | Description | Code |
+|---|---|---|---|
+| `conversionId` | ✅ | Google Ads conversion id, e.g. `AW-XXXXXXXXXX` (the `AW-` prefix is added if missing). | [`google-ads.ts:26`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L26), [`google-ads.ts:7`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L7) |
+| `conversionLabel` | ✅ | Conversion label from the Google Ads "Conversions" tab. Without both, the plugin stays off. | [`google-ads.ts:29`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L29), [`google-ads.ts:53`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L53) |
+| `crossDomainSites` | — | Comma-separated domains for cross-domain conversion tracking (Google's linker). [Click IDs](#google-ads-click-ids-rollout-list) use the same list for `decorateLinks=linker` and for the embedded frames they hand the click to. | [`google-ads.ts:13`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L13), [`carrier.ts:50`](packages/tracker-core/src/google-click-ids/carrier.ts#L50), [`google-click-ids/index.ts:116`](packages/tracker-core/src/google-click-ids/index.ts#L116) |
+
+Each conversion takes its value, currency and transaction id from the order
+([`google-ads.ts:52-57`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L52-L57)).
 
 The plugin loads Google's tag (gtag.js) itself when the site doesn't already have one, and keeps a `gtag` function the
 site already defined. It loads no gtag.js while Google consent mode denies `ad_storage`, and stays off entirely (no
@@ -255,9 +320,9 @@ Google tag, no conversion) for visitors with Global Privacy Control on.
 
 **Bing Ads** (`plugin=bingAds`):
 
-| Param | Required | Description |
-|---|---|---|
-| `tagId` | ✅ | Bing Ads UET tag id, e.g. `11111111`. |
+| Param | Required | Description | Code |
+|---|---|---|---|
+| `tagId` | ✅ | Bing Ads UET tag id, e.g. `11111111`. | [`bing-ads.ts:9`](packages/tracker-core/src/snowplow/extensions/bing-ads.ts#L9) |
 
 ### Google Ads click IDs (rollout list)
 
@@ -307,48 +372,78 @@ first moment, use the tag param (`enable=false`, `clickIds=false` or `decorateLi
 Global Privacy Control turns it off (and clears `_mj_gcl`); Google consent mode denying `ad_storage` stops it from
 reading, writing or sharing anything. Switches:
 
-| Param | Effect |
-| --- | --- |
-| `clickIds=true` | Turn click-ID persistence on for a site that isn't in the rollout list |
-| `clickIds=false` | Turn click-ID persistence off for this tag |
-| `carryInUrl=false` | Keep the click ID out of URLs on this site (address bar and same-site links) |
-| `decorateLinks=false` | Never add click IDs to links, navigations the page starts from script or meta refresh redirects (and never hold a navigation) |
-| `decorateLinks=linker` | Add click IDs to outbound links only for the `crossDomainSites` hosts |
-| `seedGoogleCookie=false` | Never write Google's `_gcl_*` cookies |
+| Param | Effect | Code |
+| --- | --- | --- |
+| `clickIds=true` | Turn click-ID persistence on for a site that isn't in the rollout list | [`gate.ts:40`](packages/tracker-core/src/google-click-ids/gate.ts#L40) |
+| `clickIds=false` | Turn click-ID persistence off for this tag (impression tags never run it) | [`gate.ts:39`](packages/tracker-core/src/google-click-ids/gate.ts#L39) |
+| `carryInUrl=false` | Keep the click ID out of URLs on this site (address bar and same-site links) | [`carrier.ts:58`](packages/tracker-core/src/google-click-ids/carrier.ts#L58), [`google-click-ids/index.ts:193`](packages/tracker-core/src/google-click-ids/index.ts#L193) |
+| `decorateLinks=false` | Never add click IDs to links, navigations the page starts from script or meta refresh redirects (and never hold a navigation) | [`carrier.ts:82`](packages/tracker-core/src/google-click-ids/carrier.ts#L82), [`google-click-ids/index.ts:192`](packages/tracker-core/src/google-click-ids/index.ts#L192), [`load.ts:42`](packages/tracker-core/src/google-click-ids/load.ts#L42) |
+| `decorateLinks=linker` | Add click IDs to outbound links only for the `crossDomainSites` hosts | [`carrier.ts:59`](packages/tracker-core/src/google-click-ids/carrier.ts#L59) |
+| `seedGoogleCookie=false` | Never write Google's `_gcl_*` cookies | [`google-click-ids/index.ts:178`](packages/tracker-core/src/google-click-ids/index.ts#L178) |
 
 ### Impressions / DSP macros
 
-Used when `event=impression` (the tag served to DSPs). All optional; fill the macros your DSP
-supports: `advertiserId`, `advertiserName`, `insertionOrder`, `lineItemId`, `creativeId`,
-`publisherId`, `publisherName`, `siteId`, `siteName`, `liquidmAppId`, `appName`, `clickId`,
-`GAID` (+ `GAID_MD5`, `GAID_SHA1`), `IDFA` (+ `IDFA_MD5`, `IDFA_SHA1`), `DSPIDENTIFIER`,
-`DEVICEID`, `MAXMIND_CON_TYPE_NAME`, `MAXMIND_GEO_IDS`, `MAXMIND_ISP_ID`.
+The tag served to DSPs: with `event=impression`, `environment` names the DSP, `liquidm`, `simplifi` or
+`mantis` ([`adapters/impressions.ts:15`](apps/tracker/src/adapters/impressions.ts#L15)), and the tag
+sends one `ad_impression` event filled from that DSP's macros. All are optional; a macro left out is
+sent as `N/A` ([`impression-payloads.ts:26`](packages/tracker-core/src/snowplow/impression-payloads.ts#L26)).
+Mantis sends only `insertionOrder`, `lineItemId`, `creativeId`, `publisherId`, `publisherName` and
+`clickId`, with no contexts
+([`impression-payloads.ts:89`](packages/tracker-core/src/snowplow/impression-payloads.ts#L89)).
+
+| Param | Sent as | Code |
+|---|---|---|
+| `advertiserId`, `advertiserName`, `insertionOrder`, `creativeId`, `publisherId`, `publisherName`, `siteId`, `siteName`, `appName`, `clickId` | The event field of the same name | [`impression-payloads.ts:29-45`](packages/tracker-core/src/snowplow/impression-payloads.ts#L29-L45) |
+| `lineItemId` | `lineItemId`; `LiquidM_MAIN`, `Simplifi_MAIN` or `Mantis_Main` when left out | [`impression-payloads.ts:33`](packages/tracker-core/src/snowplow/impression-payloads.ts#L33) |
+| `liquidmAppId` | `appId`: the publisher app's id, not the tag's `appId` | [`impression-payloads.ts:39`](packages/tracker-core/src/snowplow/impression-payloads.ts#L39) |
+| `MAXMIND_CON_TYPE_NAME`, `MAXMIND_GEO_IDS`, `MAXMIND_ISP_ID` | `maxmindConnectionType`, `maxmindGeoIds`, `maxmindIspId` | [`impression-payloads.ts:42`](packages/tracker-core/src/snowplow/impression-payloads.ts#L42) |
+| `GAID`, `GAID_MD5`, `GAID_SHA1`, `IDFA`, `IDFA_MD5`, `IDFA_SHA1` | The identities context (Simplifi also puts them in the event) | [`impression-payloads.ts:47-54`](packages/tracker-core/src/snowplow/impression-payloads.ts#L47-L54) |
+| `DSPIDENTIFIER`, `DEVICEID` | The identities context | [`impression-payloads.ts:68`](packages/tracker-core/src/snowplow/impression-payloads.ts#L68) |
 
 ### Audience segments
 
 Fire third-party audience beacons alongside tracking:
 
-| Param | Description |
-|---|---|
-| `s1` / `segmentId` | LiquidM segment id (pageview beacon). |
-| `s2` | Nexxen beacon — **legacy** (prefer `s2.pv` / `s2.tr`). |
-| `s2.pv` / `s2.tr` | Nexxen page-visitor / transaction beacons. |
-| `s3.pv` / `s3.tr` | Dstillery site-visitor (NC) / purchase (NC) beacons. |
+| Param | Description | Code |
+|---|---|---|
+| `segmentId` / `s1` | LiquidM segment id: loads LiquidM's segment script on every page. `segmentId` wins when both are set. | [`segments.ts:6`](packages/tracker-core/src/snowplow/extensions/segments.ts#L6), [`liquidm.ts:12`](packages/tracker-core/src/segment-builder/segments/liquidm.ts#L12) |
+| `s2.pv` | Nexxen page-visitor beacon, fired on every page. | [`segments.ts:11`](packages/tracker-core/src/snowplow/extensions/segments.ts#L11), [`nexxen.ts:15`](packages/tracker-core/src/segment-builder/segments/nexxen.ts#L15) |
+| `s2.tr` | Nexxen transaction beacon, fired with each order's id and total. | [`segments.ts:12`](packages/tracker-core/src/snowplow/extensions/segments.ts#L12), [`nexxen.ts:29`](packages/tracker-core/src/segment-builder/segments/nexxen.ts#L29) |
+| `s2` | **Legacy**: used as `s2.pv` and `s2.tr` when they aren't set. | [`segments.ts:11-12`](packages/tracker-core/src/snowplow/extensions/segments.ts#L11-L12) |
+| `s3.pv` | Dstillery site-visitor (NC) beacon, fired on every page. `00000` when it isn't set, unless the page sets `window.overrides`. | [`segments.ts:16`](packages/tracker-core/src/snowplow/extensions/segments.ts#L16), [`overrides.ts:10`](packages/tracker-core/src/utils/overrides.ts#L10), [`dstillery.ts:19`](packages/tracker-core/src/segment-builder/segments/dstillery.ts#L19) |
+| `s3.tr` | Dstillery purchase (NC) beacon, fired with each order's id and total. `00000` when it isn't set, unless the page sets `window.overrides`. | [`segments.ts:17`](packages/tracker-core/src/snowplow/extensions/segments.ts#L17), [`overrides.ts:11`](packages/tracker-core/src/utils/overrides.ts#L11), [`dstillery.ts:36`](packages/tracker-core/src/segment-builder/segments/dstillery.ts#L36) |
+| `s3` | **Legacy**: used as `s3.pv` and `s3.tr` when they aren't set. That happens only on a page that sets `window.overrides`; elsewhere the `00000` defaults apply. | [`segments.ts:16-17`](packages/tracker-core/src/snowplow/extensions/segments.ts#L16-L17) |
 
 ### Control & debugging
 
-| Param | Default | Description |
+| Param | Default | Description | Code |
+|---|---|---|---|
+| `logs` | `true` | Console logging. Set `logs=false` to silence the tag (opt-out: logging is on unless disabled). Read as the tag starts, and again once `window.overrides` are applied. | [`logger.ts:47`](packages/tracker-core/src/logger.ts#L47), [`apps/tracker/src/index.ts:41`](apps/tracker/src/index.ts#L41) |
+| `enable` | `true` | `enable=false` stops the tag before it creates its tracker: no events, beacons or click IDs. The custom tags for its site and `appId` still load first, since they may set `window.overrides`. | [`apps/tracker/src/index.ts:43`](apps/tracker/src/index.ts#L43), [`load.ts:39`](packages/tracker-core/src/google-click-ids/load.ts#L39) |
+| `debug` | — | `debug=true`, with logging on, prints what the page's data sources carry (dataLayer pushes, XHR and fetch traffic, `postMessage`s) to the console. | [`apps/tracker/src/index.ts:54`](apps/tracker/src/index.ts#L54), [`datasource-logger.ts:6`](packages/tracker-core/src/utils/datasource-logger.ts#L6) |
+
+### Accepted but not used
+
+These keys are typed or read, but setting them in the query string changes nothing:
+
+| Param | Why | Code |
 |---|---|---|
-| `logs` | `true` | Console logging. Set `logs=false` to silence the tag (opt-out: logging is on unless disabled). |
-| `enable` | `true` | Set `enable=false` to short-circuit the tag — it loads but does nothing. |
-| `debug` | — | `debug=true` (with logging on) enables verbose data-source logging for debugging. |
-| `sdkUrl` | — | Advanced: override the Snowplow SDK URL. |
+| `sdkUrl` | Never passed to the tracker, only logged; the Snowplow SDK's URL is fixed for each `version`. | [`snowplow/tracker.ts:20`](packages/tracker-core/src/snowplow/tracker.ts#L20), [`v2/init.ts:7`](packages/tracker-core/src/snowplow/v2/init.ts#L7) |
+| `value`, `currency`, `transactionId` | Typed for the Google Ads plugin, but each conversion takes them from the order. | [`google-ads.ts:52-57`](packages/tracker-core/src/snowplow/extensions/google-ads.ts#L52-L57) |
+| `debugger` | Typed, read nowhere. | [`types.ts:105`](packages/tracker-core/src/types.ts#L105) |
+| `collector`, `tag` | Overwritten: `collector` follows `test` (set another one with `window.overrides`), and `tag` becomes the script element's own HTML. | [`get-context.ts:26`](packages/tracker-core/src/utils/get-context.ts#L26), [`get-context.ts:28`](packages/tracker-core/src/utils/get-context.ts#L28) |
 
 ### `window.overrides`
 
-Define `window.overrides` **before** the tag loads to override context values per `appId` (e.g. a
-custom `collector` or `logs`). The collector itself defaults from the `MJ_PRODUCTION_COLLECTOR_URL`
-env var (`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in at build time.
+`window.overrides` changes any param above for one tag, and is the only way to change its `collector`.
+Define it **before** the tag loads, or set it from one of the tag's custom tags: the tag reads it as it
+starts (for click IDs) and again once its custom tags have run
+([`apps/tracker/src/index.ts:29`](apps/tracker/src/index.ts#L29),
+[`apps/tracker/src/index.ts:35`](apps/tracker/src/index.ts#L35)). It takes three shapes
+([`overrides.ts:23`](packages/tracker-core/src/utils/overrides.ts#L23)): an object keyed by `appId`
+(below), an array of objects each matched by its `appId` or `tag` field, or one object for every tag
+on the page. The collector itself defaults from the `MJ_PRODUCTION_COLLECTOR_URL` env var
+(`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in at build time.
 
 ```html
 <script>
@@ -376,6 +471,9 @@ env var (`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in
 
 <!-- Impressions tag for a DSP -->
 <script src="https://tags.cnna.io/?appId=LiquidM&event=impression&environment=liquidm&advertiserId=CUSTOMER_ID&insertionOrder=CAMPAIGN_ID&creativeId=AD_NAME&publisherId=PUBLISHER_ID&clickId=CLICK_ID&GAID=GAID"></script>
+
+<!-- Sign-up on a thank-you page -->
+<script src="https://tags.cnna.io/?appId=my-app&event=signup&uuid=USER_ID&hashedEmailAddress=HASHED_EMAIL"></script>
 
 <!-- Disable the tag without removing it -->
 <script src="https://tags.cnna.io/?appId=my-app&enable=false"></script>
