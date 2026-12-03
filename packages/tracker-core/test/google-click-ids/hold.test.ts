@@ -54,6 +54,17 @@ describe("holdNavigations", () => {
     expect(page.navigate(STORE, overrides)).toBe(false);
   });
 
+  test.each([
+    ["a tel: link", "tel:+15555550123"],
+    ["a mailto: link", "mailto:hello@landing.example"],
+    ["an app link", "myapp://open?item=1"],
+  ])("lets %s set from script through at once: it never carries the click", (_, url) => {
+    const page = fakeWindow();
+    holdNavigations(page.win);
+    expect(page.navigate(url)).toBe(false);
+    expect(page.went).toEqual([{ type: "push", url }]);
+  });
+
   test("lets go by itself after two seconds", () => {
     const page = fakeWindow();
     holdNavigations(page.win);

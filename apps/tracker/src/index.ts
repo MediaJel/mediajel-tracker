@@ -25,7 +25,7 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
     // Google Ads click-ID persistence starts before the tag waits on anything: its runtime starts downloading, and a
     // redirect the landing page starts from script waits briefly for it (google-click-ids/load.ts). So a landing page
     // that sends the visitor on straight away (a redirect, a meta refresh, a button tapped at once) still passes the ad
-    // click along. This uses the window.overrides the page set before the tag; start() below gets the final settings.
+    // click along. It sees only the window.overrides set before the tag; custom tags' apply from start()/stop() below.
     const clickIds = beginClickIds({ ...context, ...overridesFor(context, window.overrides) });
 
     await getCustomTags();

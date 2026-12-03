@@ -56,7 +56,10 @@ describe("window.open", () => {
     const page = install();
     page.win.open("https://files.example/r.pdf?X-Amz-Signature=abc");
     page.win.open(`https://shop.store.example/?gclid=${G}`);
-    expect(page.opened).toEqual([["https://files.example/r.pdf?X-Amz-Signature=abc"], [`https://shop.store.example/?gclid=${G}`]]);
+    expect(page.opened).toEqual([
+      ["https://files.example/r.pdf?X-Amz-Signature=abc"],
+      [`https://shop.store.example/?gclid=${G}`],
+    ]);
   });
 
   test("without a click, or when reading it fails, the popup still opens exactly as asked", () => {
@@ -105,6 +108,7 @@ describe("navigations started by script (Navigation API)", () => {
     ["a hash change", { hashChange: true }],
     ["a navigation that can't be cancelled", { cancelable: false }],
     ["a navigation the page's own code already cancelled", { defaultPrevented: true }],
+    ["a tel: link set from script", { destination: { url: "tel:+15555550123", sameDocument: false } }],
   ])("leaves %s alone", (_, overrides) => {
     const page = install();
     expect(page.navigate(MENU, overrides)).toBe(false);
