@@ -137,5 +137,12 @@ export const summarise = (event: GoodEvent) => ({
 
 export const named = (name: string) => (events: GoodEvent[]) => events.some((e) => e.event?.event_name === name);
 
+/**
+ * A transaction and at least `items` transaction_item events. Each item is an event of its own, sent just after the
+ * transaction, so a test that waits only for the transaction can read Micro before its items have landed.
+ */
+export const transactionWithItems = (items: number) => (events: GoodEvent[]) =>
+  named("transaction")(events) && events.filter((e) => e.event?.event_name === "transaction_item").length >= items;
+
 export const transactions = (events: GoodEvent[]): GoodEvent[] =>
   events.filter((e) => e.event?.event_name === "transaction");
