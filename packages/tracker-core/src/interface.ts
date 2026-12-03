@@ -54,6 +54,8 @@ declare global {
       removeEventListener?: <E = Event>(type: string, cb: (e: E) => void) => void;
     };
     "$sl"?: { cartReview?: { form?: { name?: string } } };
+    // Ecwid storefront API. OnPageLoaded fires on every page the single-page store shows.
+    Ecwid?: { OnPageLoaded?: { add: (callback: (page: { type?: string }) => void) => void } };
 
     // --- Exposed only by the `exercise` environment (apps/integrations Exercises feature) ---
     // The real tracker-core data sources, surfaced as globals so learner code can wire capture itself.
