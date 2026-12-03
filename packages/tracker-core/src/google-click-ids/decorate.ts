@@ -19,6 +19,15 @@ export interface PageScope {
   pageUrl?: string;
 }
 
+/** A click to add to the URLs a page sends its visitor to, and the rules for which of them get it. */
+export interface Carry {
+  ids: ClickIds;
+  scope: PageScope;
+}
+
+/** Asked at the moment a URL is decorated, so the answer has the latest click and privacy state; null adds nothing. */
+export type CarrySource = () => Carry | null;
+
 const MAX_URL_LENGTH = 8000;
 // Signed and OAuth URLs break when a parameter is added.
 const UNSAFE_QUERY_KEY = /^(x-amz-|x-goog-)|^(signature|sig|hmac|token|redirect_uri)$/;

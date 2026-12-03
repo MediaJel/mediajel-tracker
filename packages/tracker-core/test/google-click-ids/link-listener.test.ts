@@ -9,6 +9,14 @@ import { installLinkDecoration } from "../../src/google-click-ids/link-listener"
 const G = "EAIaIQobChMItestGclid_1-2";
 const scope = { hostname: "shop.example.com", cookieDomain: "example.com" };
 
+// The carrier's source: the click (or null) and the rules, asked for at click time.
+const carrying =
+  (getIds: () => any, withScope: Record<string, unknown> = scope) =>
+  () => {
+    const ids = getIds();
+    return ids ? { ids, scope: withScope as any } : null;
+  };
+
 const fakeLink = (href: string, attrs: Record<string, string> = {}, optedOut = false) => {
   const attributes: Record<string, string> = { href, ...attrs };
   return {
@@ -28,7 +36,7 @@ const fakeLink = (href: string, attrs: Record<string, string> = {}, optedOut = f
 const install = (getIds: () => any = () => ({ gclid: G })) => {
   const listeners: Record<string, (event: any) => void> = {};
   const doc: any = { addEventListener: (type: string, fn: any) => (listeners[type] = fn) };
-  installLinkDecoration(doc, getIds, scope);
+  installLinkDecoration(doc, carrying(getIds));
   return (type: string, link: any, extra: Record<string, unknown> = {}) =>
     listeners[type]({ type, target: link, composedPath: () => [link, {}], button: 0, ...extra });
 };
@@ -78,7 +86,10 @@ describe("installLinkDecoration", () => {
     const here = "https://shop.example.com/menu?x=1";
     const listeners: Record<string, (event: any) => void> = {};
     const doc: any = { location: { href: here }, addEventListener: (type: string, fn: any) => (listeners[type] = fn) };
-    installLinkDecoration(doc, () => ({ gclid: G }), { ...scope, carryInUrl: true });
+    installLinkDecoration(
+      doc,
+      carrying(() => ({ gclid: G }), { ...scope, carryInUrl: true }),
+    );
     const resolvedLink = (raw: string) => {
       const link = fakeLink(raw);
       Object.defineProperty(link, "href", { get: () => new URL(link.getAttribute("href") as string, here).href });
