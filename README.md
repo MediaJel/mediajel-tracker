@@ -277,15 +277,32 @@ script carries only that check: the rest is its own chunk, downloaded only where
   page, when the visitor returns to the tab and when a page comes back from the back-forward cache, so Safari's cap on
   cookies set by scripts keeps restarting while they browse;
 - across domains: added to an outbound link at the moment a visitor follows or right-clicks it (`download` links,
-  signed URLs and anything inside `[data-mj-no-decorate]` are left alone), and to navigations the page starts from
+  signed URLs and anything inside `[data-mj-no-decorate]` are left alone), to navigations the page starts from
   script: `window.open(…)` everywhere, and `location.href = …` / `location.assign()` / `location.replace()` where the
-  browser has the Navigation API;
+  browser has the Navigation API, and to a `<meta http-equiv="refresh">` redirect;
 - into embedded menus/checkouts that run our tag in an iframe on this site, on a `crossDomainSites` host, or on
   Dutchie, Dispense or Sweed: handed over by `postMessage` (frames on other origins, such as ads or widgets, get
   nothing);
 - to Google: Google's own click cookie (`_gcl_aw` for gclid, `_gcl_gb` for wbraid) is restored whenever it is missing,
   on every page and again right before the Google Ads plugin fires a conversion, so every Google tag on the site sees
   the click.
+
+**Landing pages that send the visitor straight on** (a script redirect, a meta refresh, a button tapped as soon as it
+shows) still pass the click along. The tag starts on it before it waits for anything else: it starts downloading the
+click-ID chunk as soon as it runs and, when the page URL carries a click ID, holds any navigation to a web page the page
+starts from script until the chunk has arrived (at most 2 seconds), then sends it on with the click added (`tel:`,
+`mailto:` and app links go at once, unchanged). A meta refresh needs no
+hold, because the chunk holds up the page's `load` event, where the refresh countdown starts. For this to work, put the
+tag first in the landing page's `<head>`, as a plain `<script src="…">` (not `async`, `defer` or a tag manager), so it
+runs before the page's own redirect. What it can't reach: a link tapped or a popup opened in the fraction of a second
+before the chunk arrives, forms submitted with GET, and script navigations in browsers without the Navigation API. If
+the chunk can't be downloaded, a held navigation goes ahead without the click; if it never answers, the hold lets go
+after 2 seconds, but a meta refresh waits until the browser gives up on it.
+
+This early part goes by the tag's own params and the `window.overrides` the page set before the tag. What a custom tag
+sets (`enable`, `clickIds`, `decorateLinks`) applies once it has loaded: from then on nothing is held or carried if it
+turns this off, but a redirect in the moment before can still carry the click. To keep it off on a site from the
+first moment, use the tag param (`enable=false`, `clickIds=false` or `decorateLinks=false`).
 
 Global Privacy Control turns it off (and clears `_mj_gcl`); Google consent mode denying `ad_storage` stops it from
 reading, writing or sharing anything. Switches:
@@ -295,7 +312,7 @@ reading, writing or sharing anything. Switches:
 | `clickIds=true` | Turn click-ID persistence on for a site that isn't in the rollout list |
 | `clickIds=false` | Turn click-ID persistence off for this tag |
 | `carryInUrl=false` | Keep the click ID out of URLs on this site (address bar and same-site links) |
-| `decorateLinks=false` | Never add click IDs to links or to navigations the page starts from script |
+| `decorateLinks=false` | Never add click IDs to links, navigations the page starts from script or meta refresh redirects (and never hold a navigation) |
 | `decorateLinks=linker` | Add click IDs to outbound links only for the `crossDomainSites` hosts |
 | `seedGoogleCookie=false` | Never write Google's `_gcl_*` cookies |
 

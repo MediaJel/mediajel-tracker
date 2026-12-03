@@ -1,5 +1,5 @@
 import { expect, test, TRACKER_VERSIONS } from "./fixtures";
-import { named } from "../rig/micro";
+import { transactionWithItems } from "../rig/micro";
 
 /**
  * One case per e-commerce platform the tag claims to support, driven the way that platform actually
@@ -80,7 +80,10 @@ for (const { version, platform } of CASES) {
       expect(await page.evaluate(() => (window as never as { __fire: () => Promise<string> }).__fire())).toBe("fired");
     }
 
-    const events = await micro.waitFor(named("transaction"), `a transaction from ${platform.stimulus}`);
+    const events = await micro.waitFor(
+      transactionWithItems(platform.items.length),
+      `a transaction from ${platform.stimulus} and its ${platform.items.length} item(s)`,
+    );
 
     const transaction = events.find((e) => e.event?.event_name === "transaction");
     expect(transaction?.event?.app_id).toBe(appId);

@@ -6,7 +6,10 @@
  *   - in the URL: kept in the address bar after every route change, and added to same-site links when followed;
  *   - across pages and subdomains: a cookie on the site's root domain (+ localStorage);
  *   - across domains: added to outbound links at the moment a visitor follows (or right-clicks) them, and to
- *     navigations the page starts from script (window.open, location.href = … where the Navigation API exists);
+ *     navigations the page starts from script (window.open, location.href = … where the Navigation API exists) or
+ *     with a meta refresh. The entry script downloads this chunk as soon as the tag runs and holds the page's script
+ *     navigations until it arrives (load.ts); the chunk then carries the click in the landing URL at once
+ *     (carryLanding), and the runtime takes that over when the tag's settings are final (carrier.ts);
  *   - into embedded menus/checkouts running our tag in an iframe: handed over by postMessage;
  *   - to Google: Google's own click cookie is restored whenever it is missing, on every page and again right before
  *     our Google Ads conversion fires, so every Google tag on the site sees the click;
@@ -15,25 +18,33 @@
  * Runs on the sites in the temporary rollout list (allowed-sites.ts, checked by gate.ts from the entry script, which
  * downloads this module as its own chunk only where it runs). Tag params: clickIds=true (on for a site not in the
  * list), clickIds=false (off), carryInUrl=false (keep it out of URLs on this site), decorateLinks=false|linker (no
- * link or script-navigation decoration, or outbound only to the crossDomainSites hosts), seedGoogleCookie=false (never
- * write Google's cookies). Global Privacy Control turns it off and clears what we stored; consent mode denying
- * ad_storage stops all reads, writes and sharing.
+ * link, script-navigation or meta refresh decoration, or outbound only to the crossDomainSites hosts),
+ * seedGoogleCookie=false (never write Google's cookies). Global Privacy Control turns it off and clears what we stored;
+ * consent mode denying ad_storage stops all reads, writes and sharing.
  */
 import logger from "@mediajel/tracker-core/logger";
 import { QueryStringContext } from "@mediajel/tracker-core/types";
-import { adStorageDenied, gpcEnabled } from "@mediajel/tracker-core/utils/privacy-signals";
+import { gpcEnabled } from "@mediajel/tracker-core/utils/privacy-signals";
 
+import {
+  Carrier,
+  carryWith,
+  clickIdsBlocked,
+  installCarrier,
+  landingCarry,
+  listedHosts,
+  navigationUrl,
+  scopeFor,
+} from "./carrier";
 import { ClickIdSet, clickIdsFromUrl, pickLatest } from "./click-ids";
 import { buildCookie, readCookie } from "./cookies";
 import { registerConversionHook } from "./conversion-hook";
-import { PageScope } from "./decorate";
+import { Carry } from "./decorate";
 import { frameOriginAllowed } from "./frame-origins";
 import { startFrameBridge } from "./frame-bridge";
 import { clickIdsEnabled, isFramed } from "./gate";
-import { installLinkDecoration } from "./link-listener";
 import { discoverCookieDomain } from "./root-domain";
 import { createClickIdStore } from "./store";
-import { decorateScriptNavigations } from "./script-navigation";
 import { keepClickIdsInUrl } from "./url-carry";
 
 export interface ClickIdRuntime {
@@ -53,16 +64,6 @@ const storageOf = (win: Window): Storage | null => {
   }
 };
 
-// The URL the page was loaded with, even if an SPA has since rewritten the address bar.
-const navigationUrl = (win: Window): string => {
-  try {
-    const entries = win.performance.getEntriesByType("navigation");
-    return entries.length ? entries[0].name : "";
-  } catch {
-    return "";
-  }
-};
-
 const cookieAccepted = (doc: Document, domain: string, secure: boolean): boolean => {
   const options = { domain, secure, framed: false };
   doc.cookie = buildCookie(PROBE_COOKIE, "1", { ...options, maxAge: 10 });
@@ -71,11 +72,55 @@ const cookieAccepted = (doc: Document, domain: string, secure: boolean): boolean
   return accepted;
 };
 
-const listedHosts = (context: QueryStringContext): string[] =>
-  (context.crossDomainSites || "")
-    .split(",")
-    .map((host) => host.trim().toLowerCase())
-    .filter(Boolean);
+// Where the click lives on this page: our cookie (on the site's root domain, unless the page is framed) and
+// localStorage.
+const openStore = (win: Window, nowSec: () => number) => {
+  const doc = win.document;
+  const secure = win.location.protocol === "https:";
+  const framed = isFramed(win);
+  const cookieDomain = framed
+    ? null
+    : discoverCookieDomain(win.location.hostname, (domain) => cookieAccepted(doc, domain, secure));
+  const store = createClickIdStore({
+    getCookies: () => doc.cookie,
+    setCookie: (cookie) => {
+      doc.cookie = cookie;
+    },
+    storage: storageOf(win),
+    cookieDomain,
+    secure,
+    framed,
+    nowSec,
+  });
+  return { store, cookieDomain };
+};
+
+// Hands the click to our tag in embedded menus and checkouts, and takes one from the page embedding this one.
+const bridgeFrames = (
+  win: Window,
+  context: QueryStringContext,
+  cookieDomain: string | null,
+  current: () => ClickIdSet | null,
+  capture: (received: ClickIdSet | null) => unknown,
+): void =>
+  startFrameBridge({
+    win,
+    appId: context.appId,
+    current,
+    offer: (set) => {
+      capture(set);
+    },
+    schedule: (fn, ms) => {
+      win.setTimeout(fn, ms);
+    },
+    allowedOrigin: (origin) => frameOriginAllowed(origin, cookieDomain || win.location.hostname, listedHosts(context)),
+  });
+
+// The runtime doesn't run on this page after all: whatever carryLanding started carrying stops.
+const stopped = (win: Window, carrier: Carrier | null): null => {
+  carryWith(win, carrier, null);
+  return null;
+};
 
 // Rewrites both cookies when the visitor comes back to the tab or the page returns from the back-forward cache, so a
 // long visit never outlives Safari's cap on script-set cookies.
@@ -95,45 +140,27 @@ const keepAlive = (win: Window, refresh: () => void): void => {
   });
 };
 
-const scopeFor = (context: QueryStringContext, win: Window, cookieDomain: string | null): PageScope => ({
-  hostname: win.location.hostname,
-  cookieDomain,
-  carryInUrl: context.carryInUrl !== "false",
-  onlyHosts: context.decorateLinks === "linker" ? listedHosts(context) : undefined,
-});
-
+/**
+ * Starts persistence on this page. `carrier` is the one carryLanding installed with the landing URL's click when this
+ * chunk arrived (carrier.ts): the runtime gives it the stored click and its rules, or stops it when the runtime doesn't
+ * run here.
+ */
 export const createClickIdRuntime = (
   context: QueryStringContext,
   win: Window,
   nowSec: () => number = () => Math.floor(Date.now() / 1000),
   sites?: string[],
+  carrier: Carrier | null = null,
 ): ClickIdRuntime | null => {
-  if (!clickIdsEnabled(context, win, sites)) return null;
+  if (!clickIdsEnabled(context, win, sites)) return stopped(win, carrier);
 
-  const doc = win.document;
-  const secure = win.location.protocol === "https:";
-  const framed = isFramed(win);
-  const cookieDomain = framed
-    ? null
-    : discoverCookieDomain(win.location.hostname, (domain) => cookieAccepted(doc, domain, secure));
-  const store = createClickIdStore({
-    getCookies: () => doc.cookie,
-    setCookie: (cookie) => {
-      doc.cookie = cookie;
-    },
-    storage: storageOf(win),
-    cookieDomain,
-    secure,
-    framed,
-    nowSec,
-  });
-
+  const { store, cookieDomain } = openStore(win, nowSec);
   if (gpcEnabled(win.navigator)) {
     store.clear();
-    return null;
+    return stopped(win, carrier);
   }
 
-  const blocked = () => gpcEnabled(win.navigator) || adStorageDenied((win as any).dataLayer);
+  const blocked = () => clickIdsBlocked(win);
   const onPage = (): (ClickIdSet | null)[] => [
     clickIdsFromUrl(win.location.href, nowSec()),
     clickIdsFromUrl(navigationUrl(win), nowSec()),
@@ -157,37 +184,40 @@ export const createClickIdRuntime = (
     const set = current();
     return set ? set.ids : null;
   };
-  if (context.decorateLinks !== "false") {
-    const scope = scopeFor(context, win, cookieDomain);
-    installLinkDecoration(doc, currentIds, scope);
-    decorateScriptNavigations(win, currentIds, scope);
-  }
+  const scope = scopeFor(context, win, cookieDomain);
+  const stored = (): Carry | null => {
+    const ids = currentIds();
+    return ids ? { ids, scope } : null;
+  };
+  carryWith(win, carrier, context.decorateLinks === "false" ? null : stored);
   if (context.carryInUrl !== "false") keepClickIdsInUrl(win, currentIds);
-  startFrameBridge({
-    win,
-    appId: context.appId,
-    current,
-    offer: (set) => {
-      capture(set);
-    },
-    schedule: (fn, ms) => {
-      win.setTimeout(fn, ms);
-    },
-    allowedOrigin: (origin) => frameOriginAllowed(origin, cookieDomain || win.location.hostname, listedHosts(context)),
-  });
+  bridgeFrames(win, context, cookieDomain, current, capture);
 
   return { current, prepareConversion: refresh };
+};
+
+/**
+ * Starts carrying the click in the landing URL the moment this chunk has loaded, while the tag's settings may not be
+ * final yet (load.ts asks, with the settings it has); startClickIds takes the carrier over. Null when the landing URL
+ * has no click to carry.
+ */
+export const carryLanding = (context: QueryStringContext, win: Window): Carrier | null => {
+  const source = landingCarry(win, context);
+  return source ? installCarrier(win, source) : null;
 };
 
 let active: ClickIdRuntime | null = null;
 let started = false;
 
-/** Starts persistence for this tag instance (once). Never throws into the host page. */
-export const startClickIds = (context: QueryStringContext): void => {
+/**
+ * Starts persistence for this tag instance (once), taking over the carrier carryLanding installed, if any. Never throws
+ * into the host page.
+ */
+export const startClickIds = (context: QueryStringContext, carrier: Carrier | null = null): void => {
   if (started) return;
   started = true;
   try {
-    active = createClickIdRuntime(context, window);
+    active = createClickIdRuntime(context, window, undefined, undefined, carrier);
   } catch (error) {
     logger.warn("Google click ID persistence could not start", error);
   }

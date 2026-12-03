@@ -1,10 +1,11 @@
 import logger, { isLoggingEnabled, setLoggingEnabled } from "@mediajel/tracker-core/logger";
 
-import { loadClickIds } from "@mediajel/tracker-core/google-click-ids/load";
+import { beginClickIds } from "@mediajel/tracker-core/google-click-ids/load";
 import { QueryStringContext } from "@mediajel/tracker-core/types";
 import { getAppIdTags } from "@mediajel/tracker-core/utils/get-appId-tags";
 import getContext from "@mediajel/tracker-core/utils/get-context";
 import { getCustomTags } from "@mediajel/tracker-core/utils/get-custom-tags";
+import { overridesFor } from "@mediajel/tracker-core/utils/overrides";
 import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
 import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
@@ -21,42 +22,17 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
       return;
     }
 
+    // Google Ads click-ID persistence starts before the tag waits on anything: its runtime starts downloading, and a
+    // redirect the landing page starts from script waits briefly for it (google-click-ids/load.ts). So a landing page
+    // that sends the visitor on straight away (a redirect, a meta refresh, a button tapped at once) still passes the ad
+    // click along. It sees only the window.overrides set before the tag; custom tags' apply from start()/stop() below.
+    const clickIds = beginClickIds({ ...context, ...overridesFor(context, window.overrides) });
+
     await getCustomTags();
     await getAppIdTags(context.appId);
 
-    let overrides = {};
-
-    if (window.overrides) {
-      if (Array.isArray(window.overrides)) {
-        // Find matching override by appId or tag (old array format)
-        const matchingOverride = window.overrides.find(
-          (override) => override.tag === context.appId || override.appId === context.appId,
-        );
-        logger.debug(`Using default overrides for appId: ${context.appId}`);
-        if (matchingOverride) {
-          overrides = matchingOverride;
-        }
-      } else if (typeof window.overrides === "object" && window.overrides !== null) {
-        // New format: window.overrides is an object with appId properties
-        if (context.appId && window.overrides[context.appId]) {
-          overrides = window.overrides[context.appId];
-          logger.debug(`Using New Array overrides for appId: ${context.appId}`);
-        } else {
-          // Backwards compatibility for single object override
-          overrides = window.overrides;
-          logger.debug(`Using default single overrides for appId: ${context.appId}`);
-        }
-      }
-    } else {
-      // Default fallback behavior
-      overrides = {
-        ...(context["s3.pv"] ? {} : { "s3.pv": "00000" }),
-        ...(context["s3.tr"] ? {} : { "s3.tr": "00000" }),
-      };
-      logger.debug(`Using default fallback overrides for appId: ${context.appId}`);
-    }
-
-    const modifiedContext = { ...context, ...overrides };
+    // Custom tags may set window.overrides, so they are read again now.
+    const modifiedContext = { ...context, ...overridesFor(context, window.overrides, logger.debug) };
 
     // Re-apply the logging flag now that window.overrides are merged, so logs can be
     // toggled per-appId via overrides too. The query-string value is already live from
@@ -65,6 +41,7 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
     setLoggingEnabled(modifiedContext.logs !== "false");
 
     if (modifiedContext.enable === "false") {
+      clickIds.stop();
       logger.debug("Tag has been disabled. Reach out to your pixel provider for more information.");
       return;
     }
@@ -83,8 +60,8 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
     window.parseRetailId = createRetailId;
 
-    // Keep any Google Ads click ID this page carries (see google-click-ids); its code is a chunk loaded only where it runs.
-    loadClickIds(modifiedContext);
+    // Keep any Google Ads click ID this page carries (see google-click-ids); its runtime is a chunk loaded only where it runs.
+    clickIds.start(modifiedContext);
 
     await import("src/adapters").then(({ default: load }) => load(modifiedContext));
   } catch (err) {

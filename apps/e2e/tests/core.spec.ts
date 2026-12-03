@@ -1,5 +1,5 @@
 import { expect, fixtureUrl, test, TRACKER_VERSIONS } from "./fixtures";
-import { named } from "../rig/micro";
+import { named, transactionWithItems } from "../rig/micro";
 
 /**
  * The signals the tag exists to send, each driven the way a client's page drives it.
@@ -76,7 +76,7 @@ for (const version of TRACKER_VERSIONS) {
         ORDER,
       );
 
-      const events = await micro.waitFor(named("transaction"), "a transaction");
+      const events = await micro.waitFor(transactionWithItems(1), "a transaction and its item");
 
       const transaction = events.find((e) => e.event?.event_name === "transaction");
       expect(transaction?.event?.tr_orderid).toBe("E2E-1001");

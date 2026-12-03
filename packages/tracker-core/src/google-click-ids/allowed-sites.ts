@@ -59,6 +59,8 @@ export const ALLOWED_SITES: string[] = [
   "eaze.com",
   "greendragon.com",
   "greendragonfl.com",
+  // Embarc (embarc.com is another company)
+  "goembarc.com",
   // Epic Remedy
   "theepicremedy.com",
   // Exclusive
@@ -68,6 +70,8 @@ export const ALLOWED_SITES: string[] = [
   "feelkaraoke.com",
   // Fishkill
   "fishkillstore.com",
+  // Five CBD (not Five Star Bath Solutions)
+  "enjoyfive.com",
   // Forecast Grade
   "getforecastgrade.com",
   // Garden Remedies
@@ -78,6 +82,8 @@ export const ALLOWED_SITES: string[] = [
   "jardinlasvegas.com",
   // KAMU Karaoke
   "kamukaraoke.com",
+  // Kansas City Cannabis
+  "kccannabis.com",
   // Kapha
   "kaphacannabis.com",
   // Key Cannabis (Elevate Key)
@@ -90,6 +96,8 @@ export const ALLOWED_SITES: string[] = [
   "lovewellfarms.com",
   // Mankind
   "trymankindtoday.com",
+  // Mendoza for Congress
+  "joannamendoza.com",
   // Mission
   "exploremissiondisp.com",
   "missiondispensaries.com",
@@ -139,6 +147,8 @@ export const ALLOWED_SITES: string[] = [
   "thelandinginwv.com",
   "thelandingdispensaries.com",
   "thelandingwv.com",
+  // The Light Factory
+  "thelightfactory.net",
   // Theraleaf
   "theraleaf.com",
   // Union Chill (New Jersey, New York)
@@ -154,6 +164,8 @@ export const ALLOWED_SITES: string[] = [
   // Valley Greens
   "valleygreensny.com",
   "valleygreenstoday.com",
+  // Velvet
+  "velvetcannabis.com",
   // Verb is Herb
   "theverbisherb.com",
   // Vitality Centers NW
