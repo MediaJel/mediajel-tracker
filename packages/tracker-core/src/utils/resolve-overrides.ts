@@ -64,8 +64,9 @@ export interface DisabledParams {
 
 /**
  * Takes the params named in `disabledParams` (comma-separated) out of a tag's context, as if the tag
- * had never carried them. Meant to be set through an override, to switch off something the tag's own
- * URL asks for; it runs on the merged context, so it removes a param wherever its value came from.
+ * had never carried them. Set through an override, to switch off something the tag's own URL asks
+ * for; it runs on the merged context (see `applyOverrides`), so it removes a param wherever its value
+ * came from.
  *
  * Says nothing itself: the caller logs `removed` and `skipped` once it knows whether logging is on.
  */
@@ -96,3 +97,17 @@ export const removeDisabledParams = (context: QueryStringContext): DisabledParam
 
   return { context: rest, removed, skipped };
 };
+
+/**
+ * The context a tag runs with: its overrides merged over what its own URL carries, then the params
+ * the override's `disabledParams` names taken out.
+ *
+ * A `disabledParams` in the tag's own URL is dropped before the merge, so only an override can switch
+ * a param off. Were the tag's list applied, a snippet could undo whatever its override set by naming
+ * it, the `enable: "false"` that switches the tag off included.
+ */
+export const applyOverrides = (
+  windowOverrides: WindowOverrides | undefined,
+  context: QueryStringContext,
+): DisabledParams =>
+  removeDisabledParams({ ...context, disabledParams: undefined, ...resolveOverrides(windowOverrides, context) });

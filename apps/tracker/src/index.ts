@@ -6,7 +6,7 @@ import { getAppIdTags } from "@mediajel/tracker-core/utils/get-appId-tags";
 import getContext from "@mediajel/tracker-core/utils/get-context";
 import { getCustomTags } from "@mediajel/tracker-core/utils/get-custom-tags";
 import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
-import { removeDisabledParams, resolveOverrides } from "@mediajel/tracker-core/utils/resolve-overrides";
+import { applyOverrides } from "@mediajel/tracker-core/utils/resolve-overrides";
 import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
 (async (): Promise<void> => {
@@ -26,11 +26,7 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
     await getAppIdTags(context.appId);
 
     // Resolved after the tags above, since the appId tag is what usually sets window.overrides.
-    const {
-      context: modifiedContext,
-      removed,
-      skipped,
-    } = removeDisabledParams({ ...context, ...resolveOverrides(window.overrides, context) });
+    const { context: modifiedContext, removed, skipped } = applyOverrides(window.overrides, context);
 
     // Re-apply the logging flag now that window.overrides are merged, so logs can be
     // toggled per-appId via overrides too. The query-string value is already live from
