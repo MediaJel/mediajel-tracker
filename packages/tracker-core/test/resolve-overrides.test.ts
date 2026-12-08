@@ -57,6 +57,15 @@ describe("the legacy array", () => {
     const overrides = [{ appId: "other-app", collector: "//other.example" }];
     expect(resolveOverrides(overrides, context())).toEqual({});
   });
+
+  // A hole in a hand-written array (`[a, , b]`) or a null used to throw, and the tag never started.
+  test.each([
+    ["null", null],
+    ["a hole", undefined],
+  ])("passes over %s on its way to the tag's entry", (_, empty) => {
+    const overrides = [empty, { appId: APP_ID, collector: "//mine.example" }];
+    expect(resolveOverrides(overrides as any, context())).toEqual({ appId: APP_ID, collector: "//mine.example" });
+  });
 });
 
 describe("an object keyed by appId", () => {
@@ -145,6 +154,31 @@ describe("disabledParams", () => {
     expect(result.context as object).toEqual({ appId: APP_ID, collector: "//collector.example", version: "2" });
     expect(result.removed).toEqual([]);
     expect(result.skipped).toEqual(["appId", "collector", "version"]);
+  });
+
+  // `test` has chosen the collector by the time this runs, and the collector is never removed: taking
+  // `test` out would only make the log say a test tag had stopped being one.
+  test("leaves `test` alone, as it leaves the collector `test` chose, and says it skipped it", () => {
+    const tag = context({ collector: "//test-collector.example", test: "true", disabledParams: "test" });
+    const result = removeDisabledParams(tag);
+
+    expect(result.context as object).toEqual({ appId: APP_ID, collector: "//test-collector.example", test: "true" });
+    expect(result.removed).toEqual([]);
+    expect(result.skipped).toEqual(["test"]);
+  });
+
+  // A tag that never carried `environment` runs as "production" (get-context.ts), not without one.
+  test("puts a disabled `environment` back to the one a tag without it runs as", () => {
+    const result = removeDisabledParams(context({ ...TAG, disabledParams: "environment" }));
+
+    expect(result.context as object).toEqual({
+      appId: APP_ID,
+      collector: "//collector.example",
+      ...TAG,
+      environment: "production",
+    });
+    expect(result.removed).toEqual(["environment"]);
+    expect(result.skipped).toEqual([]);
   });
 
   test.each([

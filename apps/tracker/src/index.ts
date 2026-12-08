@@ -40,7 +40,7 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
     // Said only now, so a tag whose overrides turn logging off stays silent about these too.
     if (removed.length > 0) {
-      logger.debug(`Disabled by overrides for appId: ${modifiedContext.appId}: ${removed.join(", ")}`);
+      logger.debug(`Disabled by disabledParams for appId: ${modifiedContext.appId}: ${removed.join(", ")}`);
     }
     if (skipped.length > 0) {
       logger.debug(

@@ -5,6 +5,9 @@ import { QueryStringContext, QueryStringParams } from "../types";
 //* v2
 //* v1
 
+// What a tag that carries no `environment` runs as.
+export const DEFAULT_ENVIRONMENT = "production";
+
 const getContext = (): QueryStringContext => {
   const scripts: HTMLCollectionOf<HTMLScriptElement> = document.getElementsByTagName("script");
   const target: HTMLScriptElement = (document.currentScript as HTMLScriptElement) || scripts[scripts.length - 1];
@@ -18,7 +21,7 @@ const getContext = (): QueryStringContext => {
     ...params,
     appId: appId || mediajelAppId || "", // Legacy support for old universal tag
     version: version || "1", // tracker version
-    environment: params.environment || "production",
+    environment: params.environment || DEFAULT_ENVIRONMENT,
     // A tag loaded with `test` sends to the test collector, keeping test traffic out of production
     // data. Any non-empty value counts (test=false included), as it always has on the live tag. Both
     // URLs are baked in at build time from the CircleCI context, under the names the tag has always

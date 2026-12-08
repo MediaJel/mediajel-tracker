@@ -1,5 +1,6 @@
 import logger from "@mediajel/tracker-core/logger";
 import { ContextOverrides, QueryStringContext, WindowOverrides } from "@mediajel/tracker-core/types";
+import { DEFAULT_ENVIRONMENT } from "@mediajel/tracker-core/utils/get-context";
 
 /**
  * The overrides that apply to one tag, picked out of whatever `window.overrides` holds. The caller
@@ -25,7 +26,10 @@ export const resolveOverrides = (
   }
 
   if (Array.isArray(windowOverrides)) {
-    const matchingOverride = windowOverrides.find((override) => override.tag === appId || override.appId === appId);
+    // `override &&`: a null or a hole in a hand-written array is passed over, not read.
+    const matchingOverride = windowOverrides.find(
+      (override) => override && (override.tag === appId || override.appId === appId),
+    );
     logger.debug(`Using default overrides for appId: ${appId}`);
     return matchingOverride || {};
   }
@@ -45,8 +49,9 @@ export const resolveOverrides = (
 };
 
 // Never removed: without `appId` or `collector` the tag has nothing to send or nowhere to send it, and
-// a tag without `version` does not fall back to the default tracker, it loads the other one.
-const REQUIRED_PARAMS = ["appId", "collector", "version"];
+// a tag without `version` does not fall back to the default tracker, it loads the other one. `test`
+// has chosen the collector by the time this runs (get-context.ts), so it stays with the collector.
+const REQUIRED_PARAMS = ["appId", "collector", "version", "test"];
 
 export interface DisabledParams {
   /** The context without the params that were disabled, and without `disabledParams` itself. */
@@ -85,6 +90,9 @@ export const removeDisabledParams = (context: QueryStringContext): DisabledParam
     delete remaining[name];
     removed.push(name);
   });
+
+  // A tag that never carried `environment` runs as the default one (get-context.ts), not without one.
+  if (removed.includes("environment")) rest.environment = DEFAULT_ENVIRONMENT;
 
   return { context: rest, removed, skipped };
 };

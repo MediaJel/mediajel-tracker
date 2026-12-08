@@ -198,8 +198,9 @@ export type DatasourceTrackerParam = {
   debug: string;
 };
 
-// Names of the params to take out of the tag's context, comma-separated. Set through an override to
-// switch off something the tag's own URL asks for. See utils/resolve-overrides.ts.
+// Names of the params to take out of the tag's context, comma-separated. Meant for an override, to
+// switch off something the tag's own URL asks for; it is read from the merged context, so it works
+// from the tag's URL too. See utils/resolve-overrides.ts.
 export type DisabledParamsParam = {
   disabledParams: string;
 };

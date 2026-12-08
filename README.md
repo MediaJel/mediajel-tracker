@@ -355,11 +355,16 @@ comma-separated list of parameter names and the tag runs as if it had never carr
 ```
 
 - Names are matched exactly, and an alias is a separate parameter: to switch off a LiquidM segment,
-  list whichever of `segmentId` / `s1` the tag carries (likewise `plugin` / `plugins`, `s2.pv` / `s2`,
-  `s3.pv` / `s3`).
-- `appId`, `collector` and `version` are never removed.
-- With logging on, the console names what was removed (`Disabled by overrides…`) and what was listed
-  but left alone (`Not disabled…`).
+  list whichever of `segmentId` / `s1` the tag carries (likewise `plugin` / `plugins`).
+- The legacy `s2` and `s3` each stand in for both of their beacons, page visit and purchase. On a tag
+  that carries only `s2`, listing `s2` switches off both Nexxen beacons, and listing `s2.pv` or
+  `s2.tr` does nothing; a tag that carries `s2.pv` and `s2.tr` has each switched off by its own name.
+  The same goes for `s3`.
+- `appId`, `collector` and `version` are never removed. Nor is `test`: it has already chosen the
+  collector, so to move a test tag to another collector, override `collector`.
+- A disabled `environment` goes back to `production`, which is what a tag without one runs as.
+- With logging on, the console names what was removed (`Disabled by disabledParams…`) and what was
+  listed but left alone (`Not disabled…`).
 - To switch the whole tag off, use `enable: "false"` instead.
 
 ### Examples
