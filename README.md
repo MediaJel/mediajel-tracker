@@ -359,6 +359,39 @@ env var (`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in
 <script src="https://tags.cnna.io/?appId=my-app-id&environment=jane"></script>
 ```
 
+An override can also switch off something the tag's own URL asks for. Set `disabledParams` to a
+comma-separated list of parameter names and the tag runs as if it had never carried them:
+
+```html
+<script>
+  window.overrides = {
+    "my-app-id": { disabledParams: "plugin,conversionId,conversionLabel" },
+  };
+</script>
+<script src="https://tags.cnna.io/?appId=my-app-id&plugin=googleAds&conversionId=AW-10963714894&conversionLabel=LABEL"></script>
+```
+
+- It counts only in an override. In the tag's own URL `disabledParams` is ignored, so a snippet cannot
+  undo what its override set.
+- Names are matched exactly, and an alias is a separate parameter: to switch off a LiquidM segment,
+  list whichever of `segmentId` / `s1` the tag carries (likewise `plugin` / `plugins`).
+- `plugin` is one value, the whole list: on a tag with `plugin=googleAds,bingAds`, listing `plugin`
+  switches off both. To drop one of the two, override `plugin` with the one that stays and list the
+  other's own parameters: `{ plugin: "bingAds", disabledParams: "conversionId,conversionLabel" }`.
+- The legacy `s2` and `s3` each stand in for both of their beacons, page visit and purchase. On a tag
+  that carries only `s2`, listing `s2` switches off both Nexxen beacons, and listing `s2.pv` or
+  `s2.tr` does nothing; a tag that carries `s2.pv` and `s2.tr` has each switched off by its own name.
+  The same goes for `s3`.
+- `appId`, `collector` and `version` are never removed. Nor is `test`: it has already chosen the
+  collector, so to move a test tag to another collector, override `collector`.
+- A disabled `environment` goes back to `production`, which is what a tag without one runs as.
+- The tag still reports its own snippet to the collector as the page carries it (the `tag` field of
+  the `record` event it sends on load), so a disabled parameter still appears there, inside the
+  snippet's URL.
+- With logging on, the console names what was removed (`Disabled by disabledParams…`) and what was
+  listed but left alone (`Not disabled…`).
+- To switch the whole tag off, use `enable: "false"` instead.
+
 ### Examples
 
 ```html

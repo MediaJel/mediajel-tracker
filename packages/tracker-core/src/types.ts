@@ -198,6 +198,13 @@ export type DatasourceTrackerParam = {
   debug: string;
 };
 
+// Names of the params to take out of the tag's context, comma-separated. Set through an override, to
+// switch off something the tag's own URL asks for; in the tag's own URL it is ignored. See
+// utils/overrides.ts.
+export type DisabledParamsParam = {
+  disabledParams: string;
+};
+
 export type QueryStringParams = Partial<TransactionParams> &
   Partial<SignupParams> &
   Partial<SnowplowPluginParams> &
@@ -210,10 +217,19 @@ export type QueryStringParams = Partial<TransactionParams> &
   enableTagParam &
   Partial<LoggingParam> &
   Partial<ClickIdParams> &
+  Partial<DisabledParamsParam> &
   DatasourceTrackerParam & { sdkUrl: string };
 
 // Params available to the tag's query string
 export type QueryStringContext = QueryStringParams & { collector: string };
+
+// The context values an override sets for one tag
+export type ContextOverrides = Partial<QueryStringContext>;
+
+// What `window.overrides` can hold: one tag's overrides (flat), an object keyed by appId, or the
+// legacy array of entries matched on `appId` or `tag`. See utils/overrides.ts.
+export type WindowOverrides = ContextOverrides | Record<string, ContextOverrides> | ContextOverrides[];
+
 export interface Window {
   trackTrans: (input: TransactionEvent) => void;
 }

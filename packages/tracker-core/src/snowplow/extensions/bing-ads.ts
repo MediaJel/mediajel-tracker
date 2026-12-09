@@ -17,6 +17,12 @@ const setupExtension = (context: QueryStringContext): void => {
  */
 
 const withSnowplowBingAdsExtension = (snowplow: SnowplowTracker) => {
+  // Without it the UET loader would be added with `ti:undefined`; leave the tracker as it is rather than load Bing half-configured.
+  if (!snowplow.context.tagId) {
+    logger.warn("Tag ID is required for Bing Ads");
+    return snowplow;
+  }
+
   setupExtension(snowplow.context);
 
   if (!snowplow.ecommerce) return snowplow;
