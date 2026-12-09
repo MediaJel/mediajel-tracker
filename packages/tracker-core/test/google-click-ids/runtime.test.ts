@@ -217,6 +217,38 @@ describe("switches", () => {
   });
 });
 
+describe("taking over the carrier carryLanding installed when the chunk arrived", () => {
+  const fakeCarrier = () => {
+    const sources: any[] = [];
+    return { sources, carrier: { carry: (source: any) => sources.push(source) } };
+  };
+
+  test("gives it the stored click and the site's cookie domain, instead of installing a second set of listeners", () => {
+    const jar = cookieJar((domain) => domain === "example.com");
+    jar.cookie = `_mj_gcl=1.${NOW - DAY}.${G}..; Max-Age=100; Path=/`;
+    const page = fakeWindow({ url: "https://shop.example.com/menu", jar });
+    const { sources, carrier } = fakeCarrier();
+    createClickIdRuntime(context(), page.win, () => NOW, TEST_SITES, carrier);
+    expect(Object.keys(page.listeners)).toEqual([]);
+    expect(sources).toHaveLength(1);
+    expect(sources[0]()).toEqual({
+      ids: { gclid: G },
+      scope: { hostname: "shop.example.com", cookieDomain: "example.com", carryInUrl: true, onlyHosts: undefined },
+    });
+  });
+
+  test.each([
+    ["decorateLinks=false", { decorateLinks: "false" }, false],
+    ["clickIds=false", { clickIds: "false" }, false],
+    ["Global Privacy Control", {}, true],
+  ])("%s stops it carrying anything", (_, extra, gpc) => {
+    const page = fakeWindow({ url: `https://shop.example.com/?gclid=${G}`, gpc });
+    const { sources, carrier } = fakeCarrier();
+    createClickIdRuntime(context(extra), page.win, () => NOW, TEST_SITES, carrier);
+    expect(sources).toEqual([null]);
+  });
+});
+
 describe("keeping the click alive (Google feed and refreshes)", () => {
   const storedClick = () => {
     const jar = cookieJar((domain) => domain === "example.com");
