@@ -5,7 +5,7 @@ import { named } from "../rig/micro";
 
 /**
  * `disabledParams`: an override names parameters of the tag's own URL, and the tag runs without them
- * (packages/tracker-core/src/utils/resolve-overrides.ts). The page sets window.overrides before the
+ * (packages/tracker-core/src/utils/overrides.ts). The page sets window.overrides before the
  * tag loads, as a client's page or the tag's app-ids file would (`?overrides=<json>` on the fixture).
  *
  * The tag under test asks for the Google Ads plugin, whose first act is to add Google's gtag.js to

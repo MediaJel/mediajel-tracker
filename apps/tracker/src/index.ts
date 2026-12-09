@@ -5,9 +5,8 @@ import { QueryStringContext } from "@mediajel/tracker-core/types";
 import { getAppIdTags } from "@mediajel/tracker-core/utils/get-appId-tags";
 import getContext from "@mediajel/tracker-core/utils/get-context";
 import { getCustomTags } from "@mediajel/tracker-core/utils/get-custom-tags";
-import { overridesFor } from "@mediajel/tracker-core/utils/overrides";
+import { applyOverrides } from "@mediajel/tracker-core/utils/overrides";
 import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
-import { applyOverrides } from "@mediajel/tracker-core/utils/resolve-overrides";
 import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
 
 (async (): Promise<void> => {
@@ -27,13 +26,13 @@ import { createRetailId } from "@mediajel/tracker-core/utils/retail-id-parser";
     // redirect the landing page starts from script waits briefly for it (google-click-ids/load.ts). So a landing page
     // that sends the visitor on straight away (a redirect, a meta refresh, a button tapped at once) still passes the ad
     // click along. It sees only the window.overrides set before the tag; custom tags' apply from start()/stop() below.
-    const clickIds = beginClickIds({ ...context, ...overridesFor(context, window.overrides) });
+    const clickIds = beginClickIds(applyOverrides(context, window.overrides).context);
 
     await getCustomTags();
     await getAppIdTags(context.appId);
 
     // Custom tags may set window.overrides, so they are read again now.
-    const { context: modifiedContext, removed, skipped } = applyOverrides(window.overrides, context);
+    const { context: modifiedContext, removed, skipped } = applyOverrides(context, window.overrides, logger.debug);
 
     // Re-apply the logging flag now that window.overrides are merged, so logs can be
     // toggled per-appId via overrides too. The query-string value is already live from

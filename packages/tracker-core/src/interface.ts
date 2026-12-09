@@ -33,7 +33,7 @@ declare global {
     removeFromCart: (input: CartEvent) => void;
     registerThirdPartyTags: (input: RegisterThirdPartyTagsInput) => void;
     parseRetailId: (retail: retailIdentifier) => void;
-    overrides?: WindowOverrides; // set by the page or the tag's app-ids file; read by utils/resolve-overrides.ts
+    overrides?: WindowOverrides; // set by the page or the tag's app-ids file; read by utils/overrides.ts
     cnnaSegments?: unknown; // we only assign this (segments extension); never read it back
 
     // --- External / client / third-party globals: optional, so every access must be guarded ---
