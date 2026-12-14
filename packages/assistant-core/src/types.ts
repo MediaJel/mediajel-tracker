@@ -170,6 +170,9 @@ export type TimelineEvent =
   | PostMessageEvent
   | PlatformEvent;
 
+/** The one variant of a recorded event with this `kind`. */
+export type TimelineEventOf<K extends TimelineEvent["kind"]> = Extract<TimelineEvent, { kind: K }>;
+
 export type TimelineEventKind = TimelineEvent["kind"];
 
 export interface GenerationTrigger {

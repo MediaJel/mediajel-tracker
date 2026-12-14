@@ -10,10 +10,6 @@
  * validator one last time on the exact text being shipped.
  */
 
-export const REPO_OWNER = "MediaJel";
-export const REPO_NAME = "mediajel-frictionless-custom-tag";
-export const REPO_BRANCH = "master";
-
 export type DeployTargetKind = "domain" | "app-id";
 
 export interface DeployTargetInfo {

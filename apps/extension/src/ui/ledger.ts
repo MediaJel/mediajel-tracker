@@ -228,7 +228,7 @@ export const typeOf = (value: unknown): string => {
 };
 
 /** The page a band is headed with: the host at the root, else the path; the host under it when off-site. */
-export const pageLabel = (url: string, site: string): { path: string; host: string } => {
+export const bandLabel = (url: string, site: string): { path: string; host: string } => {
   try {
     const parsed = new URL(url);
     const root = parsed.pathname === "/";

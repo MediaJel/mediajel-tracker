@@ -17,7 +17,7 @@ import { Input } from "~/ui/components/ui/input";
  * Cognito without sending it, and nothing here stores it.
  */
 
-export interface SignInProps {
+interface SignInProps {
   challenge: AuthChallenge | null;
   busy: boolean;
   error: string;
@@ -100,7 +100,7 @@ const buttonLabel = (busy: boolean, challenge: AuthChallenge | null): string => 
   return challenge ? "Continue" : "Sign in";
 };
 
-export const SignIn = ({ challenge, busy, error, onSignIn, onAnswer }: SignInProps): ReactNode => {
+const SignIn = ({ challenge, busy, error, onSignIn, onAnswer }: SignInProps): ReactNode => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [answer, setAnswer] = useState("");

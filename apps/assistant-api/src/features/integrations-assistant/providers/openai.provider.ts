@@ -49,6 +49,59 @@ const DEFAULT_MODEL = "gpt-5.5";
  */
 const GENERATION_TIMEOUT_MS = 110_000;
 
+/** What a failed model call says about itself, read from whatever the SDK threw. */
+interface Failure {
+  name?: string;
+  status?: number;
+  message: string;
+}
+
+const failureOf = (err: unknown): Failure => ({
+  name: (err as { name?: string })?.name,
+  status: (err as { statusCode?: number })?.statusCode,
+  message: err instanceof Error ? err.message : String(err),
+});
+
+/**
+ * The failures an operator can act on, in the order they are tested: the first that matches
+ * answers. Anything else is the service's to explain, from its own logs.
+ */
+const KNOWN_FAILURES: ReadonlyArray<{ matches(failure: Failure): boolean; answer(model: string): ApiError }> = [
+  {
+    matches: ({ name, message }) => name === "AbortError" || /abort|timed out/i.test(message),
+    answer: () =>
+      new ApiError(
+        504,
+        "timeout",
+        `The model did not answer within ${GENERATION_TIMEOUT_MS / 1000} seconds. Try again.`,
+      ),
+  },
+  {
+    matches: ({ status, message }) => status === 429 || /\b429\b|rate.?limit/i.test(message),
+    answer: () =>
+      new ApiError(429, "rate_limited", "The model is rate limiting the service (429). Wait a moment and try again."),
+  },
+  {
+    matches: ({ status, message }) =>
+      status === 401 || status === 403 || /\b40[13]\b|invalid[_ ]?api[_ ]?key|authentication/i.test(message),
+    answer: () =>
+      new ApiError(
+        502,
+        "provider",
+        "OpenAI rejected the service's key. A MediaJel engineer needs to check OPENAI_API_KEY.",
+      ),
+  },
+  {
+    matches: ({ status, message }) => status === 404 || /\b404\b|model_not_found|does not exist/i.test(message),
+    answer: (model) =>
+      new ApiError(
+        502,
+        "provider",
+        `OpenAI does not know the model "${model}". A MediaJel engineer needs to check WIDGET_AI_MODEL.`,
+      ),
+  },
+];
+
 @Injectable()
 export class OpenAiProvider implements LlmProvider {
   private readonly logger = new Logger(OpenAiProvider.name);
@@ -110,40 +163,12 @@ export class OpenAiProvider implements LlmProvider {
   }
 
   private describe(err: unknown, model: string): ApiError {
-    const message = err instanceof Error ? err.message : String(err);
-    const status = (err as { statusCode?: number })?.statusCode;
-
-    if ((err as { name?: string })?.name === "AbortError" || /abort|timed out/i.test(message)) {
-      return new ApiError(
-        504,
-        "timeout",
-        `The model did not answer within ${GENERATION_TIMEOUT_MS / 1000} seconds. Try again.`,
-      );
-    }
-    if (status === 429 || /\b429\b|rate.?limit/i.test(message)) {
-      return new ApiError(
-        429,
-        "rate_limited",
-        "The model is rate limiting the service (429). Wait a moment and try again.",
-      );
-    }
-    if (status === 401 || status === 403 || /\b40[13]\b|invalid[_ ]?api[_ ]?key|authentication/i.test(message)) {
-      return new ApiError(
-        502,
-        "provider",
-        "OpenAI rejected the service's key. A MediaJel engineer needs to check OPENAI_API_KEY.",
-      );
-    }
-    if (status === 404 || /\b404\b|model_not_found|does not exist/i.test(message)) {
-      return new ApiError(
-        502,
-        "provider",
-        `OpenAI does not know the model "${model}". A MediaJel engineer needs to check WIDGET_AI_MODEL.`,
-      );
-    }
+    const failure = failureOf(err);
+    const known = KNOWN_FAILURES.find((rule) => rule.matches(failure));
+    if (known) return known.answer(model);
     // The provider's own text stays here: it can name request ids, account details or the prompt
     // back, and the browser has no use for any of them.
-    this.logger.error(`Model call failed: ${message}`);
+    this.logger.error(`Model call failed: ${failure.message}`);
     return new ApiError(
       502,
       "provider",

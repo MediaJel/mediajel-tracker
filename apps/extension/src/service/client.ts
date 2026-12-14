@@ -185,40 +185,55 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
 /** How the client gets a currently-valid ID token; the background refreshes behind this. */
 export type TokenSource = () => Promise<string>;
 
-const call = async <T>(
-  path: string,
-  token: TokenSource,
-  options: { method: "GET" | "POST"; body?: unknown; signal?: AbortSignal } = { method: "GET" },
-): Promise<T> => {
+interface CallOptions {
+  method: "GET" | "POST";
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+const serviceBase = (): string => {
   const base = apiUrl();
   if (!base) {
     throw new Error(
       "This build has no assistant service URL (PLASMO_PUBLIC_WIDGET_API_URL), so it cannot reach the assistant service.",
     );
   }
+  return base;
+};
 
-  const response = await fetch(`${base}${path}`, {
-    method: options.method,
+/** The request, signed with a token fetched now — after the URL check, so a misbuild costs no refresh. */
+const requestInit = async (token: TokenSource, { method, body, signal }: CallOptions): Promise<RequestInit> => {
+  const json = body !== undefined;
+  return {
+    method,
     headers: {
       authorization: `Bearer ${await token()}`,
       accept: "application/json",
-      ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(json ? { "content-type": "application/json" } : {}),
     },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
+    body: json ? JSON.stringify(body) : undefined,
+    signal,
+  };
+};
 
-  const text = await response.text();
-  let data: unknown = null;
+/** The body as JSON; empty or unparseable reads as no body at all. */
+const parseBody = (text: string): unknown => {
   try {
-    data = text ? JSON.parse(text) : null;
+    return text ? JSON.parse(text) : null;
   } catch {
-    data = null;
+    return null;
   }
-  if (!response.ok) {
-    const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ServiceError(response.status, error?.code ?? "http", error?.message ?? statusFallback(response.status));
-  }
+};
+
+const serviceError = (status: number, data: unknown): ServiceError => {
+  const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
+  return new ServiceError(status, error?.code ?? "http", error?.message ?? statusFallback(status));
+};
+
+const call = async <T>(path: string, token: TokenSource, options: CallOptions = { method: "GET" }): Promise<T> => {
+  const response = await fetch(`${serviceBase()}${path}`, await requestInit(token, options));
+  const data = parseBody(await response.text());
+  if (!response.ok) throw serviceError(response.status, data);
   return data as T;
 };
 

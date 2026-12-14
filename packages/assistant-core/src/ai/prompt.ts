@@ -7,7 +7,7 @@ import { TimelineEvent, WidgetSession } from "@mediajel/assistant-core/types";
  * dropped first when the budget bites. Everything here was masked at capture.
  */
 
-export const PROMPT_CHAR_BUDGET = 60_000;
+const PROMPT_CHAR_BUDGET = 60_000;
 const PINNED_CHAR_CAP = 8_000;
 const PINNED_TOTAL_CAP = 40_000;
 

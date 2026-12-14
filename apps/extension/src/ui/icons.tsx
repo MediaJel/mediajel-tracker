@@ -1,4 +1,3 @@
-import markUrl from "data-base64:~/ui/assets/mj-mark-128.png";
 import { ReactNode } from "react";
 
 /**
@@ -94,9 +93,12 @@ export const Zigzag = ({ live = false }: { live?: boolean }): ReactNode => (
 );
 
 /**
- * The MediaJel mark. The one raster in the card, inlined as a data URI by Parcel so the widget
- * never requests its own artwork from a client's page — and never recoloured.
+ * The MediaJel mark: the one raster in the card, and never recoloured. Parcel bundles it beside
+ * the panel's own pages, so it loads from the extension itself — it is not web-accessible, and no
+ * client's page ever requests it.
  */
+const markUrl = new URL("./assets/mj-mark-128.png", import.meta.url).href;
+
 export const Mark = ({ className }: { className: string }): ReactNode => (
   <img className={className} src={markUrl} alt="" width="20" height="20" />
 );

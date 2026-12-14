@@ -4,7 +4,8 @@ import App from "~/ui/App";
 import SignIn from "~/ui/SignIn";
 import JobsList from "~/ui/screens/JobsList";
 import { useTheme } from "~/ui/useTheme";
-import { usePanel } from "~/sidepanel/usePanel";
+import type { Screen } from "~/sidepanel/useJob";
+import { PanelState, usePanel } from "~/sidepanel/usePanel";
 
 import "~/ui/globals.built.css";
 import { Button } from "~/ui/components/ui/button";
@@ -49,70 +50,15 @@ const Frame = ({ children }: { children: ReactNode }): ReactNode => (
   </Panel>
 );
 
-export const SidePanel = (): ReactNode => {
-  const panel = usePanel();
-  useTheme(panel.settings.theme);
+const opening = (): ReactNode => (
+  <Frame>
+    <Settling />
+  </Frame>
+);
 
-  if (panel.screen === "loading") {
-    return (
-      <Frame>
-        <Settling />
-      </Frame>
-    );
-  }
-
-  if (panel.screen === "sign-in") {
-    return (
-      <Panel plain>
-        <SignIn
-          challenge={panel.challenge}
-          busy={panel.authBusy}
-          error={panel.authError}
-          onSignIn={panel.signIn}
-          onAnswer={panel.answerChallenge}
-        />
-      </Panel>
-    );
-  }
-
-  if (panel.screen === "no-site") {
-    return (
-      <Frame>
-        <Lede>This tab is not on a website yet.</Lede>
-        <Fine>
-          Open the client’s site in this tab and the work order for it appears here. Recording, verifying and deploying
-          all happen against the real page, so there is nothing useful to show until there is one.
-        </Fine>
-        <SectionFooter>
-          <Button type="button" variant="outline" onClick={panel.handlers.onOpenJobs}>
-            Your jobs
-          </Button>
-        </SectionFooter>
-      </Frame>
-    );
-  }
-
-  if (panel.screen === "jobs") {
-    return (
-      <JobsList
-        jobs={panel.jobs}
-        currentSite={panel.site}
-        onOpen={panel.onOpenJob}
-        onDelete={panel.onDeleteJob}
-        onBack={panel.onBackToJob}
-      />
-    );
-  }
-
-  if (!panel.session) {
-    return (
-      <Frame>
-        <Settling />
-      </Frame>
-    );
-  }
-
-  return (
+/** The job itself — or, for the moment before its session arrives, the panel still opening it. */
+const job = (panel: PanelState): ReactNode =>
+  panel.session ? (
     <App
       site={panel.site}
       session={panel.session}
@@ -141,7 +87,54 @@ export const SidePanel = (): ReactNode => {
       view={panel.view}
       onView={panel.onView}
     />
+  ) : (
+    opening()
   );
+
+/** Each of the five places the panel can be, drawn from what it knows. */
+const SCREENS: Record<Screen, (panel: PanelState) => ReactNode> = {
+  loading: opening,
+  "sign-in": (panel) => (
+    <Panel plain>
+      <SignIn
+        challenge={panel.challenge}
+        busy={panel.authBusy}
+        error={panel.authError}
+        onSignIn={panel.signIn}
+        onAnswer={panel.answerChallenge}
+      />
+    </Panel>
+  ),
+  "no-site": (panel) => (
+    <Frame>
+      <Lede>This tab is not on a website yet.</Lede>
+      <Fine>
+        Open the client’s site in this tab and the work order for it appears here. Recording, verifying and deploying
+        all happen against the real page, so there is nothing useful to show until there is one.
+      </Fine>
+      <SectionFooter>
+        <Button type="button" variant="outline" onClick={panel.handlers.onOpenJobs}>
+          Your jobs
+        </Button>
+      </SectionFooter>
+    </Frame>
+  ),
+  jobs: (panel) => (
+    <JobsList
+      jobs={panel.jobs}
+      currentSite={panel.site}
+      onOpen={panel.onOpenJob}
+      onDelete={panel.onDeleteJob}
+      onBack={panel.onBackToJob}
+    />
+  ),
+  job,
+};
+
+export const SidePanel = (): ReactNode => {
+  const panel = usePanel();
+  useTheme(panel.settings.theme);
+  return SCREENS[panel.screen](panel);
 };
 
 export default SidePanel;

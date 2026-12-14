@@ -21,7 +21,7 @@ import { JOBS_INDEX_KEY, jobKey, siteFromJobKey } from "~/store/keys";
  * the recorder marks those events `flush`, and a flush bypasses the debounce.
  */
 
-export const PERSIST_DEBOUNCE_MS = 200;
+const PERSIST_DEBOUNCE_MS = 200;
 
 export interface JobSummary {
   site: string;

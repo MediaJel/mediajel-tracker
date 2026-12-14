@@ -16,6 +16,9 @@ export const JOB_TITLES: Record<WidgetGoal, string> = {
   signup: "Sign-up tag",
 };
 
+/** The action the operator redoes on the page for each job, in their words. */
+export const GOAL_WORD: Record<WidgetGoal, string> = { transaction: "purchase", signup: "sign-up" };
+
 export interface AppHandlers {
   onStartRecording(goal: WidgetGoal): void;
   onStopRecording(): void;

@@ -13,7 +13,7 @@ import logger from "@mediajel/assistant-core/log";
  * tracking — the UI says so.
  */
 
-export const INTERCEPTED = ["trackTrans", "trackSignUp", "addToCart", "removeFromCart"] as const;
+const INTERCEPTED = ["trackTrans", "trackSignUp", "addToCart", "removeFromCart"] as const;
 export type InterceptedName = (typeof INTERCEPTED)[number];
 
 export interface InterceptedCall {

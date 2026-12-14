@@ -1,4 +1,4 @@
-import { TimelineEvent } from "@mediajel/assistant-core/types";
+import { TimelineEvent, TimelineEventOf } from "@mediajel/assistant-core/types";
 
 /**
  * Plain-language readings of recorded events — what a site owner would say happened, not what
@@ -36,29 +36,68 @@ const money = (value: unknown): string | undefined => {
   return number >= 1000 ? `$${number.toFixed(0)}` : `$${number.toFixed(2)}`;
 };
 
+/** Where the walk is: how deep, and whether this is the pass that may take a bare `id`. */
+interface Visit {
+  depth: number;
+  allowBareId: boolean;
+}
+
+/** A named id key always counts; a bare `id` only on the second pass, and only near the top. */
+const idAccepted = (key: string, text: string, visit: Visit): boolean => {
+  if (text.length > 40) return false;
+  return key.toLowerCase() !== "id" || (visit.allowBareId && visit.depth <= 1);
+};
+
+const noteEventName = (facts: EventFacts, key: string, entry: unknown): void => {
+  if (facts.eventName === undefined && key === "event" && typeof entry === "string") facts.eventName = entry;
+};
+
+const noteOrderId = (facts: EventFacts, key: string, entry: unknown, visit: Visit): void => {
+  if (facts.orderId !== undefined || !ID_KEYS.test(key)) return;
+  if (typeof entry !== "string" && typeof entry !== "number") return;
+  const text = String(entry);
+  if (idAccepted(key, text, visit)) facts.orderId = text;
+};
+
+const noteTotal = (facts: EventFacts, key: string, entry: unknown): void => {
+  if (facts.total !== undefined || !TOTAL_KEYS.test(key)) return;
+  const formatted = money(entry);
+  if (formatted) facts.total = formatted;
+};
+
+const noteItems = (facts: EventFacts, key: string, entry: unknown): void => {
+  if (facts.items === undefined && ITEMS_KEYS.test(key) && Array.isArray(entry)) facts.items = entry.length;
+};
+
+const noteEmail = (facts: EventFacts, key: string, entry: unknown): void => {
+  if (facts.email === undefined && EMAIL_KEYS.test(key) && typeof entry === "string" && entry.includes("@")) {
+    facts.email = entry;
+  }
+};
+
+/** Each fact is taken from the first key that carries it; later keys never overwrite it. */
+const NOTES: ReadonlyArray<(facts: EventFacts, key: string, entry: unknown, visit: Visit) => void> = [
+  noteEventName,
+  noteOrderId,
+  noteTotal,
+  noteItems,
+  noteEmail,
+];
+
+const walkEntries = (value: Record<string, unknown>, facts: EventFacts, visit: Visit): void => {
+  for (const [key, entry] of Object.entries(value)) {
+    for (const note of NOTES) note(facts, key, entry, visit);
+    walk(entry, visit.depth + 1, facts, visit.allowBareId);
+  }
+};
+
 const walk = (value: unknown, depth: number, facts: EventFacts, allowBareId: boolean): void => {
   if (depth > 4 || value === null || typeof value !== "object") return;
   if (Array.isArray(value)) {
     for (const entry of value.slice(0, 20)) walk(entry, depth + 1, facts, allowBareId);
     return;
   }
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (facts.eventName === undefined && key === "event" && typeof entry === "string") facts.eventName = entry;
-    if (facts.orderId === undefined && ID_KEYS.test(key) && (typeof entry === "string" || typeof entry === "number")) {
-      const text = String(entry);
-      const bare = key.toLowerCase() === "id";
-      if (text.length <= 40 && (!bare || (allowBareId && depth <= 1))) facts.orderId = text;
-    }
-    if (facts.total === undefined && TOTAL_KEYS.test(key)) {
-      const formatted = money(entry);
-      if (formatted) facts.total = formatted;
-    }
-    if (facts.items === undefined && ITEMS_KEYS.test(key) && Array.isArray(entry)) facts.items = entry.length;
-    if (facts.email === undefined && EMAIL_KEYS.test(key) && typeof entry === "string" && entry.includes("@")) {
-      facts.email = entry;
-    }
-    if (entry && typeof entry === "object") walk(entry, depth + 1, facts, allowBareId);
-  }
+  walkEntries(value as Record<string, unknown>, facts, { depth, allowBareId });
 };
 
 /**
@@ -99,73 +138,68 @@ export const factsLine = (facts: EventFacts): string =>
     .filter(Boolean)
     .join(" · ");
 
+type Kind = TimelineEvent["kind"];
+
+/** A reading with nothing to extract — most kinds are a title and whether it is background noise. */
+const plain = (title: string, background = false): EventReading => ({ title, facts: {}, background });
+
+const statusNote = (status: number): string => {
+  if (status >= 400) return ` — failed (${status})`;
+  return status > 0 ? ` (${status})` : "";
+};
+
+const describeNetwork = (event: TimelineEventOf<"network">): EventReading => {
+  if (event.category === "tracker") return plain(event.summary.replace(/^tracker sent/, "The MediaJel tag sent"), true);
+  const facts = extractFacts(parseBody(event.resBody));
+  extractFacts(parseBody(event.reqBody), 0, facts);
+  const verb = event.method === "GET" ? "Loaded" : "Sent";
+  return { title: `${verb} ${pathOf(event.url)}${statusNote(event.status)}`, facts, background: false };
+};
+
+const dataLayerTitle = (name: string | undefined, layer: string): string => {
+  if (!name) return `Data pushed to ${layer}`;
+  return PURCHASE_EVENT.test(name) ? `“${name}” event on the data layer` : `Data layer event “${name}”`;
+};
+
+const describeDataLayer = (event: TimelineEventOf<"datalayer">): EventReading => {
+  const facts = extractFacts(event.data);
+  return { title: dataLayerTitle(facts.eventName, event.layer), facts, background: !!event.replayed };
+};
+
+const describeForm = (event: TimelineEventOf<"form">): EventReading => {
+  const facts: EventFacts = {};
+  const email = event.fields.find((field) => /email/i.test(field.name))?.value;
+  if (email) facts.email = email;
+  const count = event.fields.length;
+  return { title: `Submitted a form (${count} field${count === 1 ? "" : "s"})`, facts, background: false };
+};
+
+const describeDom = (event: TimelineEventOf<"dom">): EventReading => {
+  const first = event.items[0]?.text ?? "";
+  return plain(`The page showed “${first.slice(0, 70)}${first.length > 70 ? "…" : ""}”`);
+};
+
+const describeMessage = (event: TimelineEventOf<"message">): EventReading => ({
+  title: `Message from ${event.origin || "an embedded frame"}`,
+  facts: extractFacts(event.data),
+  background: false,
+});
+
+const DESCRIBERS: { [K in Kind]: (event: TimelineEventOf<K>) => EventReading } = {
+  network: describeNetwork,
+  datalayer: describeDataLayer,
+  form: describeForm,
+  click: (event) => plain(event.text ? `Clicked “${event.text}”` : `Clicked ${event.tag.toLowerCase()}`),
+  nav: (event) => plain(`Went to ${pathOf(event.to)}`),
+  page: (event) => plain(`Page: ${pathOf(event.summary.replace(/^page /, ""))}`, true),
+  dom: describeDom,
+  storage: (event) => plain(`Saved “${event.key}” to ${event.area === "local" ? "local" : "session"} storage`, true),
+  message: describeMessage,
+  platform: (event) => plain(event.detected ? `Built on ${event.detected}` : "Platform not recognised", true),
+};
+
 export const describeEvent = (event: TimelineEvent): EventReading => {
-  switch (event.kind) {
-    case "network": {
-      if (event.category === "tracker") {
-        return { title: event.summary.replace(/^tracker sent/, "The MediaJel tag sent"), facts: {}, background: true };
-      }
-      const facts = extractFacts(parseBody(event.resBody));
-      extractFacts(parseBody(event.reqBody), 0, facts);
-      const verb = event.method === "GET" ? "Loaded" : "Sent";
-      const status = event.status >= 400 ? ` — failed (${event.status})` : event.status > 0 ? ` (${event.status})` : "";
-      return { title: `${verb} ${pathOf(event.url)}${status}`, facts, background: false };
-    }
-    case "datalayer": {
-      const facts = extractFacts(event.data);
-      const name = facts.eventName;
-      const title = name
-        ? PURCHASE_EVENT.test(name)
-          ? `“${name}” event on the data layer`
-          : `Data layer event “${name}”`
-        : `Data pushed to ${event.layer}`;
-      return { title, facts, background: !!event.replayed };
-    }
-    case "form": {
-      const facts: EventFacts = {};
-      const email = event.fields.find((field) => /email/i.test(field.name))?.value;
-      if (email) facts.email = email;
-      return {
-        title: `Submitted a form (${event.fields.length} field${event.fields.length === 1 ? "" : "s"})`,
-        facts,
-        background: false,
-      };
-    }
-    case "click":
-      return {
-        title: event.text ? `Clicked “${event.text}”` : `Clicked ${event.tag.toLowerCase()}`,
-        facts: {},
-        background: false,
-      };
-    case "nav":
-      return { title: `Went to ${pathOf(event.to)}`, facts: {}, background: false };
-    case "page":
-      return { title: `Page: ${pathOf(event.summary.replace(/^page /, ""))}`, facts: {}, background: true };
-    case "dom": {
-      const first = event.items[0]?.text ?? "";
-      return {
-        title: `The page showed “${first.slice(0, 70)}${first.length > 70 ? "…" : ""}”`,
-        facts: {},
-        background: false,
-      };
-    }
-    case "storage":
-      return {
-        title: `Saved “${event.key}” to ${event.area === "local" ? "local" : "session"} storage`,
-        facts: {},
-        background: true,
-      };
-    case "message": {
-      const facts = extractFacts(event.data);
-      return { title: `Message from ${event.origin || "an embedded frame"}`, facts, background: false };
-    }
-    case "platform":
-      return {
-        title: event.detected ? `Built on ${event.detected}` : "Platform not recognised",
-        facts: {},
-        background: true,
-      };
-    default:
-      return { title: (event as TimelineEvent).summary, facts: {}, background: false };
-  }
+  // A kind this build does not know (a recording from a newer recorder) still gets its own summary.
+  if (!Object.prototype.hasOwnProperty.call(DESCRIBERS, event.kind)) return plain(event.summary);
+  return (DESCRIBERS[event.kind] as (event: TimelineEvent) => EventReading)(event);
 };

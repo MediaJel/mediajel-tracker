@@ -2,14 +2,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { QueryStringContext } from "@mediajel/tracker-core/types";
-import { PageContext } from "@mediajel/assistant-core/context";
-import { DraftEvent, SourceHost } from "@mediajel/assistant-core/recorder/recorder";
+import { DraftEvent, SourceHost } from "@mediajel/assistant-core/recorder/source";
 import { dataLayerSource } from "@mediajel/assistant-core/recorder/sources/datalayer";
 import { navigationSource } from "@mediajel/assistant-core/recorder/sources/navigation";
 import { storageSource } from "@mediajel/assistant-core/recorder/sources/storage";
 import { fetchSource } from "@mediajel/assistant-core/recorder/sources/fetch";
 
-import { sleep } from "../helpers";
+import { makePageContext, sleep } from "../helpers";
 
 /**
  * Each source is exercised against the real window with a fake host that just collects what
@@ -20,27 +19,8 @@ type Emitted = { draft: DraftEvent; opts?: { flush?: boolean; scoreText?: string
 
 const makeHost = (tag: Partial<QueryStringContext> = {}): { host: SourceHost; emitted: Emitted[] } => {
   const emitted: Emitted[] = [];
-  const page: PageContext = {
-    tag: { appId: "test-app", collector: "//collector.test", ...tag } as QueryStringContext,
-    tagPresent: true,
-    tags: [
-      {
-        appId: "test-app",
-        environment: "production",
-        version: "2",
-        event: "",
-        delayed: false,
-        params: {},
-        src: "https://tags.cnna.io/?appId=test-app&version=2",
-        element: "",
-      },
-    ],
-    href: window.location.href,
-    hostname: window.location.hostname,
-    isOwn: () => false,
-  };
   const host: SourceHost = {
-    page,
+    page: makePageContext(tag),
     emit: (draft, opts) => emitted.push({ draft, opts }),
     newPage: () => "pg-next",
     pageId: () => "pg-1",

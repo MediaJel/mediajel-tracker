@@ -4,6 +4,7 @@ import { SimulationView, SiteSimulation } from "@mediajel/assistant-core/simulat
 import { TagRecord } from "@mediajel/assistant-core/tags";
 
 import { Push, ask } from "~/bridge/api";
+import { errorMessage } from "~/lib/errors";
 import type { DeployOutcome, OverridesPreview } from "~/service/client";
 import { SimulatedStatus, simulatedStatus } from "~/ui/simulator";
 
@@ -51,8 +52,6 @@ interface Inputs {
 
 const NONE: SimulationView = { simulation: null, page: null };
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
 const statusOf = (view: SimulationView, tags: TagRecord[], settled: boolean): SimulatedStatus | null => {
   const { simulation } = view;
   if (!simulation?.enabled || !simulation.install) return null;
@@ -87,7 +86,7 @@ export const useSimulation = ({ active, tabId, site, push, generation, tags, set
     try {
       return await work();
     } catch (err) {
-      setError(message(err));
+      setError(errorMessage(err));
       return null;
     } finally {
       setBusy(false);

@@ -1,17 +1,8 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { mock } from "bun:test";
 
 import { setLoggingEnabled } from "@mediajel/tracker-core/logger";
 
-/**
- * A DOM and a `chrome` for the modules under test.
- *
- * The asset mock has to be registered before anything imports the icons: a scheme-prefixed
- * specifier (`data-base64:…`) never reaches a `Bun.plugin` hook, so `mock.module` is the only
- * mechanism that can stand in for it.
- */
-
-mock.module("data-base64:~/ui/assets/mj-mark-128.png", () => ({ default: "data:image/png;base64,AA==" }));
+/** A DOM and a `chrome` for the modules under test. */
 
 GlobalRegistrator.register({ url: "https://shop.example.com/checkout" });
 

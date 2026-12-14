@@ -16,7 +16,7 @@ import { Textarea } from "~/ui/components/ui/textarea";
  * and every warning the model or the validator raised. Verify is the only way forward.
  */
 
-export interface CodeSectionProps {
+interface CodeSectionProps {
   session: WidgetSession;
   providerLabel: string;
   onRegenerate(): void;
@@ -171,7 +171,60 @@ const TagEditor = ({
   );
 };
 
-export const CodeSection = ({
+/** What the tag was built from, and — while it can still change — the way back to choose again. */
+const BuiltFrom = ({
+  generation,
+  readOnly,
+  onRechoose,
+}: {
+  generation: WidgetGeneration;
+  readOnly: boolean;
+  onRechoose(): void;
+}): ReactNode => (
+  <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+    <Eyebrow>Built from</Eyebrow>
+    <span className="font-semibold">{generation.trigger.description}</span>
+    {readOnly ? null : (
+      <Button type="button" variant="link" size="none" onClick={onRechoose}>
+        Not the right moment? Point at it
+      </Button>
+    )}
+  </div>
+);
+
+const WrittenBy = ({
+  generation,
+  providerLabel,
+}: {
+  generation: WidgetGeneration;
+  providerLabel: string;
+}): ReactNode => (
+  <Fine className="flex flex-wrap items-center gap-[5px]">
+    Written by {providerLabel}
+    {generation.edited ? " · edited by you" : ""}
+    <InfoTip label="Which model wrote it">
+      <span className="font-mono text-xs text-foreground">{generation.model}</span>
+    </InfoTip>
+  </Fine>
+);
+
+const Regenerate = ({ readOnly, onRegenerate }: { readOnly: boolean; onRegenerate(): void }): ReactNode =>
+  readOnly ? null : (
+    <SectionFooter>
+      <Button type="button" variant="outline" onClick={onRegenerate}>
+        Regenerate
+      </Button>
+    </SectionFooter>
+  );
+
+const Writing = ({ providerLabel }: { providerLabel: string }): ReactNode => (
+  <SectionBody>
+    {/* No Cancel here: the pinned action is one, and it stays pressable while the work runs. */}
+    <Working>{providerLabel} is writing the tag… the evidence left this browser for the first time.</Working>
+  </SectionBody>
+);
+
+const CodeSection = ({
   session,
   providerLabel,
   onRegenerate,
@@ -180,35 +233,13 @@ export const CodeSection = ({
   readOnly = false,
 }: CodeSectionProps): ReactNode => {
   const generation = session.generation;
-
-  if (session.step === "generating" || !generation) {
-    return (
-      <SectionBody>
-        {/* No Cancel here: the pinned action is one, and it stays pressable while the work runs. */}
-        <Working>{providerLabel} is writing the tag… the evidence left this browser for the first time.</Working>
-      </SectionBody>
-    );
-  }
+  if (session.step === "generating" || !generation) return <Writing providerLabel={providerLabel} />;
 
   return (
     <SectionBody>
       <Lede>{generation.summary}</Lede>
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-        <Eyebrow>Built from</Eyebrow>
-        <span className="font-semibold">{generation.trigger.description}</span>
-        {!readOnly && (
-          <Button type="button" variant="link" size="none" onClick={onRechoose}>
-            Not the right moment? Point at it
-          </Button>
-        )}
-      </div>
-      <Fine className="flex flex-wrap items-center gap-[5px]">
-        Written by {providerLabel}
-        {generation.edited ? " · edited by you" : ""}
-        <InfoTip label="Which model wrote it">
-          <span className="font-mono text-xs text-foreground">{generation.model}</span>
-        </InfoTip>
-      </Fine>
+      <BuiltFrom generation={generation} readOnly={readOnly} onRechoose={onRechoose} />
+      <WrittenBy generation={generation} providerLabel={providerLabel} />
 
       <Warnings generation={generation} />
       <TagEditor generation={generation} readOnly={readOnly} onCodeEdit={onCodeEdit} />
@@ -216,13 +247,7 @@ export const CodeSection = ({
       <p className="mt-0 mb-1.5 font-mono text-xs text-muted-foreground">{tally(generation)}</p>
       <Coverage generation={generation} />
 
-      {!readOnly && (
-        <SectionFooter>
-          <Button type="button" variant="outline" onClick={onRegenerate}>
-            Regenerate
-          </Button>
-        </SectionFooter>
-      )}
+      <Regenerate readOnly={readOnly} onRegenerate={onRegenerate} />
     </SectionBody>
   );
 };

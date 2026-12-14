@@ -43,7 +43,7 @@ export const isUsableSession = (value: unknown): value is WidgetSession => {
 };
 
 /** A copy with the next evictable event removed, or null when nothing may be dropped. */
-export const shrink = (session: WidgetSession): WidgetSession | null => {
+const shrink = (session: WidgetSession): WidgetSession | null => {
   const index = nextEvictionIndex(session);
   if (index === -1) return null;
 

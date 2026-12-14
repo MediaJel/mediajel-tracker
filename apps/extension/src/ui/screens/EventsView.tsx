@@ -32,10 +32,10 @@ import {
   Family,
   Row,
   TRIGGERS,
+  bandLabel,
   clock,
   matches,
   padCount,
-  pageLabel,
   partnerName,
   recordAsTag,
   rowDomId,
@@ -480,7 +480,7 @@ const LedgerRow = ({ row, chosen, tabStop, onChoose }: RowProps): ReactNode => (
 
 /** The band a page's rows sit under: the count, two digits at least, and the page's label. */
 const PageBand = ({ count, url, site }: { count: number; url: string; site: string }): ReactNode => {
-  const label = pageLabel(url, site);
+  const label = bandLabel(url, site);
   return (
     <li data-slot="ledger-page" className="flex items-baseline gap-2.5 bg-carbon px-5 py-2 wide:px-3.5">
       <Badge variant="pill" className="font-mono">

@@ -4,10 +4,8 @@ import { ReactNode } from "react";
 
 import type { Identity } from "~/auth/cognito";
 import InfoTip from "~/ui/components/InfoTip";
-import { Fine, Lede, Machine, SectionBody, SectionFooter } from "~/ui/components/Section";
-import Stamp from "~/ui/components/Stamp";
+import { Fine, Lede, Machine, SectionBody } from "~/ui/components/Section";
 import { Alert } from "~/ui/components/ui/alert";
-import { Button } from "~/ui/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "~/ui/components/ui/radio-group";
 
 /**
@@ -25,7 +23,7 @@ export interface TargetState {
 
 type Kind = "domain" | "app-id";
 
-export interface DeploySectionProps {
+interface DeploySectionProps {
   session: WidgetSession;
   /** The advertiser's name, as the access check resolved it from the app ID; "" when unknown. */
   advertiser: string;
@@ -338,7 +336,7 @@ const Choice = (props: ChoiceProps): ReactNode => {
 /** The step is a receipt once the deploy has landed; until then it is the choice, or the refusal. */
 const deployed = (session: WidgetSession): boolean => session.step === "done" && !!session.deploy;
 
-export const DeploySection = (props: DeploySectionProps): ReactNode => {
+const DeploySection = (props: DeploySectionProps): ReactNode => {
   if (deployed(props.session)) {
     return <Receipt session={props.session} cdnState={props.cdnState} />;
   }

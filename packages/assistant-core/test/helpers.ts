@@ -1,3 +1,5 @@
+import { QueryStringContext } from "@mediajel/tracker-core/types";
+import { PageContext } from "@mediajel/assistant-core/context";
 import { TimelineEvent, WIDGET_SESSION_VERSION, WidgetSession } from "@mediajel/assistant-core/types";
 
 /**
@@ -10,6 +12,27 @@ import { TimelineEvent, WIDGET_SESSION_VERSION, WidgetSession } from "@mediajel/
  * only prove that the fake fires — these few waits keep the assertions about the real thing.
  */
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The page a recording is told it is on: this window, with the production tag installed. */
+export const makePageContext = (tag: Partial<QueryStringContext> = {}): PageContext => ({
+  tag: { appId: "test-app", collector: "//collector.test", ...tag } as QueryStringContext,
+  tagPresent: true,
+  tags: [
+    {
+      appId: "test-app",
+      environment: "production",
+      version: "2",
+      event: "",
+      delayed: false,
+      params: {},
+      src: "https://tags.cnna.io/?appId=test-app&version=2",
+      element: "",
+    },
+  ],
+  href: window.location.href,
+  hostname: window.location.hostname,
+  isOwn: () => false,
+});
 
 let seq = 0;
 

@@ -29,7 +29,7 @@ const stampVariants = cva(
   },
 );
 
-export const Stamp = ({
+const Stamp = ({
   label,
   tone = "identity",
   filled = false,

@@ -1,9 +1,10 @@
 import { checkPayload } from "@mediajel/assistant-core/verify/payload-check";
 import { InterceptedCall } from "@mediajel/assistant-core/verify/interceptor";
-import { WidgetSession } from "@mediajel/assistant-core/types";
+import { WidgetSession, WidgetVerify } from "@mediajel/assistant-core/types";
 import { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { GOAL_WORD } from "~/ui/contract";
 import { Fine, Lede, Machine, SectionBody, SectionFooter, Working } from "~/ui/components/Section";
 import { Alert } from "~/ui/components/ui/alert";
 import { Badge } from "~/ui/components/ui/badge";
@@ -17,7 +18,7 @@ import { Button } from "~/ui/components/ui/button";
  * copy says so.
  */
 
-export interface VerifySectionProps {
+interface VerifySectionProps {
   session: WidgetSession;
   runErrors: string[];
   onRunAgain(): void;
@@ -120,21 +121,40 @@ const Captures = ({ session, captured }: { session: WidgetSession; captured: Int
     </ol>
   );
 
-export const VerifySection = ({
+type ActionsProps = Pick<VerifySectionProps, "onRunAgain" | "onBackToCode" | "readOnly">;
+
+/** Nothing to press on a job that is only being looked at. */
+const Actions = ({ onRunAgain, onBackToCode, readOnly }: ActionsProps): ReactNode =>
+  readOnly ? null : (
+    <SectionFooter>
+      <Button type="button" variant="outline" onClick={onBackToCode}>
+        Back to the code
+      </Button>
+      <Button type="button" variant="outline" onClick={onRunAgain}>
+        Run again
+      </Button>
+    </SectionFooter>
+  );
+
+/** Before the first run: nothing caught, nothing gone wrong. */
+const NO_RUN: WidgetVerify = { captured: [], errors: [] };
+
+const VerifySection = ({
   session,
   runErrors,
   onRunAgain,
   onBackToCode,
   readOnly = false,
 }: VerifySectionProps): ReactNode => {
-  const captured = (session.verify?.captured ?? []) as InterceptedCall[];
-  const errors = [...(session.verify?.errors ?? []), ...runErrors];
+  const verify = session.verify ?? NO_RUN;
+  const captured = verify.captured as InterceptedCall[];
+  const errors = [...verify.errors, ...runErrors];
 
   return (
     <SectionBody>
       <Lede>
         The generated tag is running on this page with <code>trackTrans</code> intercepted — nothing reaches the
-        collector. Redo the {session.goal === "transaction" ? "purchase" : "sign-up"} now and read what it fires.
+        collector. Redo the {GOAL_WORD[session.goal]} now and read what it fires.
       </Lede>
 
       <Progress captured={captured.length} errors={errors} />
@@ -142,16 +162,7 @@ export const VerifySection = ({
 
       <Fine>Live tracking stays intercepted on this page until you reload it.</Fine>
 
-      {!readOnly && (
-        <SectionFooter>
-          <Button type="button" variant="outline" onClick={onBackToCode}>
-            Back to the code
-          </Button>
-          <Button type="button" variant="outline" onClick={onRunAgain}>
-            Run again
-          </Button>
-        </SectionFooter>
-      )}
+      <Actions readOnly={readOnly} onBackToCode={onBackToCode} onRunAgain={onRunAgain} />
     </SectionBody>
   );
 };

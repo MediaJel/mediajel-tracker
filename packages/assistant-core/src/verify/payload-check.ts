@@ -89,38 +89,44 @@ const said = (path: string, code: string, message: string): string => {
   return `${field.name} ${causeOf(code)}. ${field.costs}`;
 };
 
-export const checkPayload = (call: InterceptedCall, goal: WidgetGoal, marked: TimelineEvent[]): PayloadVerdict => {
-  const problems: string[] = [];
-  const raw: string[] = [];
-  const hints: string[] = [];
+/** The call each goal's tag is expected to make. */
+const EXPECTED_CALL: Record<WidgetGoal, InterceptedCall["name"]> = { transaction: "trackTrans", signup: "trackSignUp" };
 
-  if (goal === "transaction" && call.name !== "trackTrans") {
-    hints.push(`the code called ${call.name}, not trackTrans`);
-  }
-  if (goal === "signup" && call.name !== "trackSignUp") {
-    hints.push(`the code called ${call.name}, not trackSignUp`);
-  }
+const callHints = (call: InterceptedCall, goal: WidgetGoal): string[] => {
+  const expected = EXPECTED_CALL[goal];
+  return call.name === expected ? [] : [`the code called ${call.name}, not ${expected}`];
+};
 
+/** The validator's objections, once for the operator and once in its own words. */
+const validate = (call: InterceptedCall): Pick<PayloadVerdict, "problems" | "raw"> => {
   const schema = call.name === "trackSignUp" ? SignupCheck : TransactionCheck;
   const parsed = schema.safeParse(call.payload);
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      const path = issue.path.join(".");
-      problems.push(said(path, issue.code, issue.message));
-      raw.push(`${path || "payload"}: ${issue.message}`);
-    }
-  }
+  const issues = parsed.success ? [] : parsed.error.issues;
+  return {
+    problems: issues.map((issue) => said(issue.path.join("."), issue.code, issue.message)),
+    raw: issues.map((issue) => `${issue.path.join(".") || "payload"}: ${issue.message}`),
+  };
+};
 
-  // Does the payload trace back to the pinned evidence? Purely informative.
+const idHints = (id: string, evidence: string): string[] => {
+  if (!id) return [];
+  if (evidence.includes(id)) return [`id "${id}" matches the pinned evidence`];
+  return [`id "${id}" does not appear in the pinned evidence — is it the right field?`];
+};
+
+/** Does the payload trace back to the pinned evidence? Purely informative. */
+const evidenceHints = (call: InterceptedCall, marked: TimelineEvent[]): string[] => {
   const evidence = JSON.stringify(marked);
   const payload = call.payload as Record<string, unknown> | null;
-  if (payload && typeof payload === "object") {
-    const id = String((payload as { id?: unknown }).id ?? "");
-    if (id && evidence.includes(id)) hints.push(`id "${id}" matches the pinned evidence`);
-    else if (id) hints.push(`id "${id}" does not appear in the pinned evidence — is it the right field?`);
-    if (call.fromReplay)
-      hints.push("fired from a dataLayer entry that predates this run (a replay, not a fresh action)");
-  }
+  if (!payload || typeof payload !== "object") return [];
+  const hints = idHints(String((payload as { id?: unknown }).id ?? ""), evidence);
+  if (call.fromReplay) hints.push("fired from a dataLayer entry that predates this run (a replay, not a fresh action)");
+  return hints;
+};
 
+export const checkPayload = (call: InterceptedCall, goal: WidgetGoal, marked: TimelineEvent[]): PayloadVerdict => {
+  const hints = callHints(call, goal);
+  const { problems, raw } = validate(call);
+  hints.push(...evidenceHints(call, marked));
   return { ok: problems.length === 0, problems, raw, hints };
 };

@@ -10,7 +10,7 @@
  */
 
 /** The only specifiers a generated tag may import, and the names each one exports. */
-export const IMPORT_ALLOWLIST: Record<string, readonly string[]> = {
+const IMPORT_ALLOWLIST: Record<string, readonly string[]> = {
   "../libs/utils/is-trackTrans-loaded": ["isTrackTransLoaded"],
   "../libs/utils/is-tracker-loaded": ["isTrackerLoaded"],
   "../libs/sources/google-datalayer-source": ["datalayerSource"],

@@ -18,7 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "~/ui/components/ui/toggle-group";
  * three genuine preferences and two things it is occasionally useful to destroy.
  */
 
-export interface SettingsOverlayProps {
+interface SettingsOverlayProps {
   identity: Identity | null;
   settings: Settings;
   appId: string;
@@ -201,7 +201,7 @@ const ThisBrowser = ({
   </FieldSet>
 );
 
-export const SettingsOverlay = (props: SettingsOverlayProps): ReactNode => (
+const SettingsOverlay = (props: SettingsOverlayProps): ReactNode => (
   <SectionBody className="overflow-y-auto" aria-label="Assistant settings">
     <h3 className="mt-0 mb-2.5 font-display text-sm font-bold tracking-label uppercase">Settings</h3>
     <Account {...props} />

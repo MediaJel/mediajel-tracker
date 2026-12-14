@@ -1,5 +1,5 @@
 import { guard } from "@mediajel/tracker-core/utils/guard";
-import { Source } from "@mediajel/assistant-core/recorder/recorder";
+import { Source } from "@mediajel/assistant-core/recorder/source";
 import { maskValue } from "@mediajel/assistant-core/session/masking";
 
 /**

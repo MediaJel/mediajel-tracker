@@ -85,7 +85,7 @@ const JobRow = ({
   </li>
 );
 
-export interface JobsListProps {
+interface JobsListProps {
   jobs: JobSummary[];
   currentSite: string;
   onOpen(site: string): void;
@@ -93,7 +93,7 @@ export interface JobsListProps {
   onBack(): void;
 }
 
-export const JobsList = ({ jobs, currentSite, onOpen, onDelete, onBack }: JobsListProps): ReactNode => (
+const JobsList = ({ jobs, currentSite, onOpen, onDelete, onBack }: JobsListProps): ReactNode => (
   <Panel>
     <header className="flex-none px-5 pt-5 pb-4">
       <Letterhead title="Your jobs" />

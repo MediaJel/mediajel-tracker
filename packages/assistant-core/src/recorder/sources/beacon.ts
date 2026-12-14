@@ -2,7 +2,7 @@
 /* ^ eslint no-undef: DOM lib types used in type positions; the shared config declares no TS-lib globals (same debt tracker-core carries). */
 import { guard } from "@mediajel/tracker-core/utils/guard";
 import { categorize, isOwnTraffic } from "@mediajel/assistant-core/recorder/classify";
-import { Source } from "@mediajel/assistant-core/recorder/recorder";
+import { Source } from "@mediajel/assistant-core/recorder/source";
 import { maskText } from "@mediajel/assistant-core/session/masking";
 
 /** `sendBeacon` is how checkouts report conversions on the way out the door. */

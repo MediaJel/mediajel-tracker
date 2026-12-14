@@ -2,6 +2,7 @@ import { guard } from "@mediajel/tracker-core/utils/guard";
 import { PageContext } from "@mediajel/assistant-core/context";
 import logger from "@mediajel/assistant-core/log";
 import { scoreEvent } from "@mediajel/assistant-core/recorder/score";
+import { Source, SourceHost } from "@mediajel/assistant-core/recorder/source";
 import { beaconSource } from "@mediajel/assistant-core/recorder/sources/beacon";
 import { clicksSource } from "@mediajel/assistant-core/recorder/sources/clicks";
 import { dataLayerSource } from "@mediajel/assistant-core/recorder/sources/datalayer";
@@ -22,24 +23,6 @@ import { TimelineEvent, WidgetPage } from "@mediajel/assistant-core/types";
  * would have without us — and hand this module a draft; ids, timestamps, page attribution
  * and the score are stamped here so no source can get them inconsistently wrong.
  */
-
-/** A timeline event as a source produces it: everything but the stamps. */
-export type DraftEvent = TimelineEvent extends infer E
-  ? E extends TimelineEvent
-    ? Omit<E, "id" | "t" | "pageId" | "score">
-    : never
-  : never;
-
-export interface SourceHost {
-  page: PageContext;
-  /** Append one event. `flush` marks the events a crash must not lose. */
-  emit(draft: DraftEvent, opts?: { flush?: boolean; scoreText?: string }): void;
-  /** The recording crossed into a new page/route; returns the new page id. */
-  newPage(url: string, title?: string): string;
-  pageId(): string;
-}
-
-export type Source = (host: SourceHost) => () => void;
 
 /**
  * Where a recording goes.

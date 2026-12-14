@@ -18,7 +18,7 @@ import { AuthenticationDetails, CognitoUser, CognitoUserPool, CognitoUserSession
  * `aud === <client id>` and reads `cognito:username`, and only ID tokens carry those.
  */
 
-export interface CognitoConfig {
+interface CognitoConfig {
   userPoolId: string;
   clientId: string;
 }
@@ -76,35 +76,45 @@ const pool = (): CognitoUserPool => {
  * Cognito's own wording is written for a login page, not for someone who has been using the
  * dashboard all morning. These are the four an operator actually hits.
  */
+const BAD_CODE = {
+  message: "That authenticator code was not accepted. Codes expire quickly — try the next one.",
+  code: "bad-code",
+};
+
+const OPERATOR_WORDS = new Map<string, { message: string; code: string }>([
+  [
+    "NotAuthorizedException",
+    { message: "That username and password were not accepted. Check them and try again.", code: "unauthorized" },
+  ],
+  [
+    "UserNotFoundException",
+    {
+      message: "There is no MediaJel account with that username. It is your dashboard username, not your email.",
+      code: "unknown-user",
+    },
+  ],
+  [
+    "PasswordResetRequiredException",
+    {
+      message: "This account needs a password reset. Do it in the MediaJel dashboard, then come back.",
+      code: "reset-required",
+    },
+  ],
+  ["CodeMismatchException", BAD_CODE],
+  ["EnableSoftwareTokenMFAException", BAD_CODE],
+  [
+    "UserNotConfirmedException",
+    {
+      message: "This account has not been confirmed yet. Finish setup in the MediaJel dashboard first.",
+      code: "unconfirmed",
+    },
+  ],
+]);
+
 const describe = (err: { code?: string; name?: string; message?: string }): AuthError => {
   const code = err.code ?? err.name ?? "auth";
-  switch (code) {
-    case "NotAuthorizedException":
-      return new AuthError("That username and password were not accepted. Check them and try again.", "unauthorized");
-    case "UserNotFoundException":
-      return new AuthError(
-        "There is no MediaJel account with that username. It is your dashboard username, not your email.",
-        "unknown-user",
-      );
-    case "PasswordResetRequiredException":
-      return new AuthError(
-        "This account needs a password reset. Do it in the MediaJel dashboard, then come back.",
-        "reset-required",
-      );
-    case "CodeMismatchException":
-    case "EnableSoftwareTokenMFAException":
-      return new AuthError(
-        "That authenticator code was not accepted. Codes expire quickly — try the next one.",
-        "bad-code",
-      );
-    case "UserNotConfirmedException":
-      return new AuthError(
-        "This account has not been confirmed yet. Finish setup in the MediaJel dashboard first.",
-        "unconfirmed",
-      );
-    default:
-      return new AuthError(err.message || "Sign-in failed.", code);
-  }
+  const words = OPERATOR_WORDS.get(code) ?? { message: err.message || "Sign-in failed.", code };
+  return new AuthError(words.message, words.code);
 };
 
 const identityFrom = (session: CognitoUserSession, fallbackUsername: string): Identity => {

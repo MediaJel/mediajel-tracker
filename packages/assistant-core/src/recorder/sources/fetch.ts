@@ -1,9 +1,9 @@
 /* global RequestInfo, RequestInit */
 /* ^ eslint no-undef: DOM lib types used in type positions; the shared config declares no TS-lib globals (same debt tracker-core carries). */
 import { guard } from "@mediajel/tracker-core/utils/guard";
-import { categorize, isOwnTraffic, peekTrackerEvent } from "@mediajel/assistant-core/recorder/classify";
-import { Source } from "@mediajel/assistant-core/recorder/recorder";
-import { maskText } from "@mediajel/assistant-core/session/masking";
+import { isOwnTraffic } from "@mediajel/assistant-core/recorder/classify";
+import { CAPTURE_CAP, emitExchange } from "@mediajel/assistant-core/recorder/exchange";
+import { Source, SourceHost } from "@mediajel/assistant-core/recorder/source";
 
 /**
  * Watches `window.fetch` without consuming it (the snifferBridge contract: every wrapper
@@ -14,8 +14,6 @@ import { maskText } from "@mediajel/assistant-core/session/masking";
 
 const TEXT_TYPES = /json|text|x-www-form-urlencoded/i;
 const MAX_PARSE_BYTES = 1_000_000;
-/** Sources keep their own capture inside the store's clamp so megabyte bodies never transit. */
-const CAPTURE_CAP = 4_096;
 
 const bodyToText = async (body: unknown): Promise<string> => {
   if (body == null) return "";
@@ -30,65 +28,86 @@ const bodyToText = async (body: unknown): Promise<string> => {
   return "[body]";
 };
 
-export const fetchSource: Source = ({ page, emit }) => {
+/** The request as the page made it: a `Request` object or a URL, and the method either way. */
+interface Outgoing {
+  request: Request | null;
+  url: string;
+  method: string;
+}
+
+const outgoing = (input: RequestInfo | URL, init?: RequestInit): Outgoing => {
+  const request = input instanceof Request ? input : null;
+  return {
+    request,
+    url: String(request ? request.url : input),
+    method: (init?.method ?? request?.method ?? "GET").toUpperCase(),
+  };
+};
+
+/** A `Request` object's own body — read from a clone, so the page's copy is never consumed. */
+const ownBody = ({ request, method }: Outgoing): Promise<string> | string =>
+  request && method !== "GET" ? request.clone().text() : "";
+
+const readRequestBody = async (init: RequestInit | undefined, call: Outgoing): Promise<string> => {
+  try {
+    return await bodyToText(init?.body ?? (await ownBody(call)));
+  } catch {
+    return "[unreadable]";
+  }
+};
+
+const readResponseBody = async (response: Response, resType: string): Promise<string> => {
+  const length = Number(response.headers.get("content-length") ?? 0);
+  const readable = TEXT_TYPES.test(resType) && length < MAX_PARSE_BYTES;
+  if (!readable) return "";
+  try {
+    return (await response.clone().text()).slice(0, CAPTURE_CAP);
+  } catch {
+    return "[unreadable]";
+  }
+};
+
+const requestType = (init: RequestInit | undefined, request: Request | null): string => {
+  if (init?.headers) return new Headers(init.headers).get("content-type") ?? "";
+  return request?.headers.get("content-type") ?? "";
+};
+
+interface Sent extends Outgoing {
+  init?: RequestInit;
+  reqBody: string;
+  startedAt: number;
+}
+
+const recordResponse = async (host: SourceHost, sent: Sent, response: Response): Promise<void> => {
+  const resType = response.headers.get("content-type") ?? "";
+  const resBody = await readResponseBody(response, resType);
+  emitExchange(host, {
+    sub: "fetch",
+    method: sent.method,
+    url: sent.url,
+    status: response.status,
+    reqType: requestType(sent.init, sent.request),
+    reqBody: sent.reqBody,
+    resType,
+    resBody,
+    ms: Date.now() - sent.startedAt,
+  });
+};
+
+export const fetchSource: Source = (host) => {
   let wrapped: typeof fetch | null = null;
   let disposed = false;
 
   const wrap = (base: typeof fetch): typeof fetch => {
     const wrapper = async function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
       const startedAt = Date.now();
-      const request = input instanceof Request ? input : null;
-      const url = String(request ? request.url : input);
-      const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
-
-      let reqBody = "";
-      try {
-        reqBody = await bodyToText(init?.body ?? (request && method !== "GET" ? await request.clone().text() : ""));
-      } catch {
-        reqBody = "[unreadable]";
-      }
+      const call = outgoing(input, init);
+      const reqBody = await readRequestBody(init, call);
 
       const response = await base.call(window, input as RequestInfo, init);
 
-      if (!disposed && !isOwnTraffic(url)) {
-        guard(async () => {
-          const resType = response.headers.get("content-type") ?? "";
-          const length = Number(response.headers.get("content-length") ?? 0);
-          let resBody = "";
-          if (TEXT_TYPES.test(resType) && length < MAX_PARSE_BYTES) {
-            try {
-              resBody = (await response.clone().text()).slice(0, CAPTURE_CAP);
-            } catch {
-              resBody = "[unreadable]";
-            }
-          }
-          const category = categorize(url, page.tag);
-          const tracker = category === "tracker" ? peekTrackerEvent(`${url} ${reqBody}`) : null;
-          emit(
-            {
-              kind: "network",
-              sub: "fetch",
-              method,
-              url,
-              status: response.status,
-              reqType: String(
-                init?.headers
-                  ? (new Headers(init.headers).get("content-type") ?? "")
-                  : (request?.headers.get("content-type") ?? ""),
-              ),
-              reqBody: maskText(reqBody.slice(0, CAPTURE_CAP)),
-              resType,
-              resBody: maskText(resBody),
-              ms: Date.now() - startedAt,
-              category,
-              summary:
-                category === "tracker"
-                  ? `tracker sent ${tracker ?? "an event"}`
-                  : `${method} ${url} → ${response.status}`,
-            },
-            { flush: true, scoreText: `${url} ${reqBody} ${resBody}` },
-          );
-        }, "fetch-record")();
+      if (!disposed && !isOwnTraffic(call.url)) {
+        guard(() => recordResponse(host, { ...call, init, reqBody, startedAt }, response), "fetch-record")();
       }
 
       return response;

@@ -10,6 +10,7 @@ import { Button } from "~/ui/components/ui/button";
 import { Card, CardFooter } from "~/ui/components/ui/card";
 import { Field, FieldLabel } from "~/ui/components/ui/field";
 import { Textarea } from "~/ui/components/ui/textarea";
+import { GOAL_WORD } from "~/ui/contract";
 import { Check, KindIcon } from "~/ui/icons";
 
 /**
@@ -20,7 +21,7 @@ import { Check, KindIcon } from "~/ui/icons";
  * the order id and total pulled out of whatever carried them.
  */
 
-export interface EvidenceSectionProps {
+interface EvidenceSectionProps {
   session: WidgetSession;
   onToggleMark(id: string): void;
   onNotes(notes: string): void;
@@ -332,9 +333,7 @@ const visibleEntries = (session: WidgetSession, showAll: boolean): TimelineEvent
   return ordered.filter((event) => !describeEvent(event).background || session.markedIds.includes(event.id));
 };
 
-const GOAL_WORD = { transaction: "purchase", signup: "sign-up" } as const;
-
-export const EvidenceSection = (props: EvidenceSectionProps): ReactNode => {
+const EvidenceSection = (props: EvidenceSectionProps): ReactNode => {
   const { session, onToggleMark, onMode, readOnly = false } = props;
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);

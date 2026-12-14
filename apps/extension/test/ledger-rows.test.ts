@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { CollectorEvent, WireEvent } from "@mediajel/assistant-core/wire/types";
 
-import { matches, padCount, pageLabel, rowDomId, rowOf, schemaShort, stepTo, typeOf } from "~/ui/ledger";
+import { bandLabel, matches, padCount, rowDomId, rowOf, schemaShort, stepTo, typeOf } from "~/ui/ledger";
 
 /**
  * The words the ledger uses for a row. A transaction has to read as its order and total, a
@@ -107,16 +107,16 @@ describe("the list's helpers", () => {
   });
 
   test("a page band names the host at the root, else the path, with an off-site host under it", () => {
-    expect(pageLabel("https://terrabis.co/", "terrabis.co")).toEqual({ path: "terrabis.co/", host: "" });
-    expect(pageLabel("https://shop.example.com/checkout?step=2", "shop.example.com")).toEqual({
+    expect(bandLabel("https://terrabis.co/", "terrabis.co")).toEqual({ path: "terrabis.co/", host: "" });
+    expect(bandLabel("https://shop.example.com/checkout?step=2", "shop.example.com")).toEqual({
       path: "/checkout?step=2",
       host: "",
     });
-    expect(pageLabel("https://pay.example-checkout.com/return", "shop.example.com")).toEqual({
+    expect(bandLabel("https://pay.example-checkout.com/return", "shop.example.com")).toEqual({
       path: "/return",
       host: "pay.example-checkout.com",
     });
-    expect(pageLabel("", "shop.example.com")).toEqual({ path: "Unknown page", host: "" });
+    expect(bandLabel("", "shop.example.com")).toEqual({ path: "Unknown page", host: "" });
   });
 
   test("counts are two digits at least, and a value's type is named the way its chip prints it", () => {

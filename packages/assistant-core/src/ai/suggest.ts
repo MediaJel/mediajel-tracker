@@ -1,5 +1,5 @@
-import { describeEvent, factsLine } from "@mediajel/assistant-core/recorder/describe";
-import { TimelineEvent, WidgetGoal, WidgetSession } from "@mediajel/assistant-core/types";
+import { EventFacts, EventReading, describeEvent, factsLine } from "@mediajel/assistant-core/recorder/describe";
+import { TimelineEvent, TimelineEventOf, WidgetGoal, WidgetSession } from "@mediajel/assistant-core/types";
 
 /**
  * The widget's own first guess at "which moment was the purchase / sign-up" — local, instant,
@@ -32,34 +32,53 @@ const pathOf = (url: string): string => {
   }
 };
 
+/** What a reason is judged against: the event's plain reading, the goal, and the goal's words. */
+interface Judging {
+  reading: EventReading;
+  goal: WidgetGoal;
+  words: RegExp;
+}
+
+type Reasoner<K extends TimelineEvent["kind"]> = (event: TimelineEventOf<K>, judging: Judging) => string | null;
+
+const carriesOrder = (facts: EventFacts): boolean => Boolean(facts.orderId || facts.total);
+
+const dataLayerReason: Reasoner<"datalayer"> = (_event, { reading, goal, words }) => {
+  const name = reading.facts.eventName ?? "";
+  if (words.test(name))
+    return `A “${name}” event was pushed to the data layer — the most reliable signal a site can give.`;
+  if (goal === "transaction" && carriesOrder(reading.facts)) return "A data layer push carrying an order id or total.";
+  return null;
+};
+
+const mentions = (words: RegExp, event: TimelineEventOf<"network">): boolean =>
+  words.test(event.url) || words.test(event.reqBody) || words.test(event.resBody);
+
+const networkReason: Reasoner<"network"> = (event, { reading, goal, words }) => {
+  if (event.category !== "page") return null;
+  if (goal === "transaction" && carriesOrder(reading.facts)) {
+    return `The site's own server confirmed it: ${event.method} ${pathOf(event.url)} returned an order.`;
+  }
+  if (event.method === "GET" || !mentions(words, event)) return null;
+  return `A ${event.method} request whose name and contents say ${goal === "transaction" ? "checkout" : "sign-up"}.`;
+};
+
+/** Only the kinds a tag can hook have a reason; every other kind is never a candidate. */
+const REASONS: { [K in TimelineEvent["kind"]]?: Reasoner<K> } = {
+  datalayer: dataLayerReason,
+  network: networkReason,
+  form: (_event, { reading, goal }) =>
+    goal === "signup" && reading.facts.email ? "A form with an email address was submitted." : null,
+  message: (_event, { reading }) =>
+    carriesOrder(reading.facts) ? "An embedded checkout reported an order to the page." : null,
+  dom: (event) => (event.score >= 5 ? "The page showed a confirmation message." : null),
+};
+
 const reasonFor = (event: TimelineEvent, goal: WidgetGoal): string | null => {
   const reading = describeEvent(event);
-  if (reading.background) return null;
-  const words = goal === "transaction" ? PURCHASE_WORDS : SIGNUP_WORDS;
-
-  if (event.kind === "datalayer") {
-    const name = reading.facts.eventName ?? "";
-    if (words.test(name))
-      return `A “${name}” event was pushed to the data layer — the most reliable signal a site can give.`;
-    if (goal === "transaction" && (reading.facts.total || reading.facts.orderId)) {
-      return "A data layer push carrying an order id or total.";
-    }
-  }
-  if (event.kind === "network" && event.category === "page") {
-    const hit = words.test(event.url) || words.test(event.reqBody) || words.test(event.resBody);
-    if (goal === "transaction" && (reading.facts.orderId || reading.facts.total)) {
-      return `The site's own server confirmed it: ${event.method} ${pathOf(event.url)} returned an order.`;
-    }
-    if (hit && event.method !== "GET")
-      return `A ${event.method} request whose name and contents say ${goal === "transaction" ? "checkout" : "sign-up"}.`;
-  }
-  if (event.kind === "form" && goal === "signup" && reading.facts.email)
-    return "A form with an email address was submitted.";
-  if (event.kind === "message" && (reading.facts.orderId || reading.facts.total)) {
-    return "An embedded checkout reported an order to the page.";
-  }
-  if (event.kind === "dom" && event.score >= 5) return "The page showed a confirmation message.";
-  return null;
+  if (reading.background || !Object.prototype.hasOwnProperty.call(REASONS, event.kind)) return null;
+  const reason = REASONS[event.kind] as Reasoner<TimelineEvent["kind"]>;
+  return reason(event, { reading, goal, words: goal === "transaction" ? PURCHASE_WORDS : SIGNUP_WORDS });
 };
 
 /**

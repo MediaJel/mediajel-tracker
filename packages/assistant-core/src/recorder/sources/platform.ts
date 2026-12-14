@@ -1,4 +1,4 @@
-import { Source } from "@mediajel/assistant-core/recorder/recorder";
+import { Source } from "@mediajel/assistant-core/recorder/source";
 
 /**
  * One snapshot of what the page is built on, taken when recording starts. It rides the prompt

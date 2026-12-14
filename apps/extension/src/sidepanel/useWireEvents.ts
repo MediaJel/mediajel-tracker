@@ -4,6 +4,7 @@ import { LedgerView } from "@mediajel/assistant-core/wire/types";
 import { applyDelta, mergeRead } from "@mediajel/assistant-core/wire/view";
 
 import { Push, ask } from "~/bridge/api";
+import { errorMessage } from "~/lib/errors";
 
 /**
  * The ledger as the panel holds it: what the background has kept for this tab, plus every push
@@ -42,8 +43,6 @@ interface Inputs {
 
 const empty = (site: string): LedgerView => ({ site, pages: [], events: [], dropped: 0, seq: 0 });
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
 export const useWireEvents = ({ active, tabId, site, delta, generation }: Inputs): WireEventsState => {
   const [view, setView] = useState<LedgerView>(empty(site));
   const [phase, setPhase] = useState<LedgerPhase>("idle");
@@ -66,7 +65,7 @@ export const useWireEvents = ({ active, tabId, site, delta, generation }: Inputs
       .catch((err) => {
         if (request !== requestRef.current) return;
         setPhase("error");
-        setError(message(err));
+        setError(errorMessage(err));
       });
   }, [active, tabId, generation]);
 

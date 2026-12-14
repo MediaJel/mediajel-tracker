@@ -49,7 +49,7 @@ import { View } from "~/ui/views";
  * so the panel is always one sheet.
  */
 
-export interface AppProps extends SetupViewProps {
+interface AppProps extends SetupViewProps {
   /** The hostname the panel is bound to — the job's identity and the deploy file's name. */
   site: string;
   /** The last 7 days of every MediaJel tag on the page. */
@@ -222,7 +222,7 @@ const Body = (props: AppProps): ReactNode => {
   );
 };
 
-export const App = (props: AppProps): ReactNode => (
+const App = (props: AppProps): ReactNode => (
   <Panel>
     <Heading {...props} />
     <Zigzag live={props.session.step === "recording"} />

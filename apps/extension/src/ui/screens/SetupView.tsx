@@ -6,7 +6,7 @@ import { InterceptedCall } from "@mediajel/assistant-core/verify/interceptor";
 import { checkPayload } from "@mediajel/assistant-core/verify/payload-check";
 
 import type { Identity } from "~/auth/cognito";
-import type { Pending } from "~/sidepanel/usePanel";
+import type { Pending } from "~/sidepanel/useFlow";
 import { ActionBar } from "~/ui/components/ActionBar";
 import { Chevron } from "~/ui/components/Chevron";
 import { Definitions } from "~/ui/components/Definitions";

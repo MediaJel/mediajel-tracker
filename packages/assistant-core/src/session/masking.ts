@@ -24,7 +24,7 @@ const PHONE_RE = /(?:\+?\d{1,3}[ .-]?)?(?:\(\d{2,4}\)[ .-]?)?\d{3}[ .-]?\d{2,4}(
 const last4 = (value: string): string => value.replace(/\D/g, "").slice(-4);
 
 /** Shape-preserving: enough to recognise which value it was, never enough to use it. */
-export const maskEmail = (value: string): string =>
+const maskEmail = (value: string): string =>
   value.replace(
     EMAIL_RE,
     (_, user: string, domain: string, tld: string) => `${user[0] ?? "•"}***@${domain[0] ?? "•"}***${tld}`,

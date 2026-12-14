@@ -12,7 +12,7 @@ import { Button } from "~/ui/components/ui/button";
  * recording (step `recording`). Stopping hands the work order to Evidence.
  */
 
-export interface RecordSectionProps {
+interface RecordSectionProps {
   session: WidgetSession;
   status: TrackerStatus;
   onStart(goal: WidgetGoal): void;
@@ -85,7 +85,7 @@ const Caught = ({ session }: { session: WidgetSession }): ReactNode => {
   return <Definitions entries={counts} />;
 };
 
-export const RecordSection = ({ session, status, onStart, onDiscard }: RecordSectionProps): ReactNode => {
+const RecordSection = ({ session, status, onStart, onDiscard }: RecordSectionProps): ReactNode => {
   if (session.step === "home") {
     return (
       <SectionBody>

@@ -1,5 +1,5 @@
 import { guard } from "@mediajel/tracker-core/utils/guard";
-import { Source } from "@mediajel/assistant-core/recorder/recorder";
+import { Source } from "@mediajel/assistant-core/recorder/source";
 import { selectorFor } from "@mediajel/assistant-core/recorder/selector";
 import { maskText } from "@mediajel/assistant-core/session/masking";
 import { DomSnapshotItem } from "@mediajel/assistant-core/types";
@@ -13,6 +13,18 @@ import { DomSnapshotItem } from "@mediajel/assistant-core/types";
 const CONFIRMATION_RE = /thank|order|confirm|receipt|success|complete|purchased|#\s?\d{3,}|(?:\$|€|£)\s?\d/i;
 const BATCH_MS = 300;
 const MAX_ITEMS_PER_PAGE = 200;
+
+/** The element a mutated node belongs to: itself, or a text node's parent. */
+const elementOf = (node: Node): Element | null => {
+  if (node instanceof Text) return node.parentElement;
+  return node instanceof Element ? node : null;
+};
+
+/** The node's text, whitespace collapsed — when it reads like a confirmation. */
+const confirmationText = (node: Node): string | null => {
+  const text = (node.textContent ?? "").trim().replace(/\s+/g, " ");
+  return text.length >= 3 && CONFIRMATION_RE.test(text) ? text : null;
+};
 
 export const mutationsSource: Source = ({ page, emit }) => {
   if (typeof MutationObserver !== "function") return () => undefined;
@@ -36,17 +48,21 @@ export const mutationsSource: Source = ({ page, emit }) => {
     );
   }, "mutations-batch");
 
-  const consider = (node: Node): void => {
-    if (captured >= MAX_ITEMS_PER_PAGE) return;
-    if (!(node instanceof Element) && !(node instanceof Text)) return;
-    const el = node instanceof Text ? node.parentElement : node;
-    if (!el || page.isOwn(el)) return;
-    const text = (node.textContent ?? "").trim().replace(/\s+/g, " ");
-    if (!text || text.length < 3 || !CONFIRMATION_RE.test(text)) return;
-
+  const capture = (el: Element, text: string): void => {
     captured += 1;
     pending.push({ selector: selectorFor(el), text: maskText(text.slice(0, 160)) });
     if (timer === null) timer = setTimeout(flushBatch, BATCH_MS);
+  };
+
+  const considerText = (el: Element, node: Node): void => {
+    const text = confirmationText(node);
+    if (text !== null) capture(el, text);
+  };
+
+  const consider = (node: Node): void => {
+    if (captured >= MAX_ITEMS_PER_PAGE) return;
+    const el = elementOf(node);
+    if (el && !page.isOwn(el)) considerText(el, node);
   };
 
   const observer = new MutationObserver(

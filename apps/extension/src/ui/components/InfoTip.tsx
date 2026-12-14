@@ -17,7 +17,7 @@ import { Info } from "~/ui/icons";
  * a click elsewhere — and focus comes back to the button.
  */
 
-export interface InfoTipProps {
+interface InfoTipProps {
   /** What the button announces to a screen reader — "What a domain file is", not "More info". */
   label: string;
   children: ReactNode;
@@ -28,7 +28,7 @@ const keepToItself = (event: MouseEvent): void => {
   event.stopPropagation();
 };
 
-export const InfoTip = ({ label, children }: InfoTipProps): ReactNode => (
+const InfoTip = ({ label, children }: InfoTipProps): ReactNode => (
   <Popover>
     <PopoverTrigger asChild>
       <Button

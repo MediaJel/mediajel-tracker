@@ -1,4 +1,3 @@
-import { deployTargets } from "@mediajel/assistant-core/deploy/targets";
 import { TagRecord, TrackerStatus } from "@mediajel/assistant-core/tags";
 import { trackerStatus } from "@mediajel/assistant-core/tags";
 import { viewOf } from "@mediajel/assistant-core/wire/view";
@@ -425,6 +424,3 @@ export const handle = async (request: Request, send: Send, push: Push): Promise<
   if (!handler) throw unknown((request as { type: string }).type);
   return handler(request as never, { send, push });
 };
-
-/** Both deploy targets for a tab, so the panel can offer the choice without guessing paths. */
-export const targetsFor = (site: string, appId: string): ReturnType<typeof deployTargets> => deployTargets(site, appId);
