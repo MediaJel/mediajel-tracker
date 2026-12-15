@@ -1,0 +1,209 @@
+# The Integrations Assistant Chrome extension's CI (apps/extension, Plasmo); CircleCI builds and
+# deploys only the tag. Type checks, lints and tests the extension, builds it, and publishes the
+# packaged zip as this run's artifact: Actions → this workflow → a run → Artifacts. Unzip it and
+# load the folder at chrome://extensions with Developer mode on ("Load unpacked").
+#
+# The build configuration comes from repository variables (Settings → Secrets and variables →
+# Actions → Variables), not secrets: every value below ends up readable inside the zip anyway.
+# An unset variable never fails the build except where Chrome itself would refuse the result;
+# the run's summary lists which ones were missing, by name.
+name: Extension
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "apps/extension/**"
+      - "packages/assistant-core/**"
+      - "packages/tracker-core/**"
+      - "packages/tsconfig/**"
+      # Lint reads these two: the shared ESLint config, which runs Prettier, and Prettier's config.
+      - "packages/eslint-config/**"
+      - ".prettierrc"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "turbo.json"
+      - ".nvmrc"
+      - ".github/workflows/extension.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-${{ github.ref }}
+  # A newer push to a working branch makes the older zip moot; main and staging keep every build.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging' }}
+
+jobs:
+  build:
+    name: Check, test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # Plasmo runs on Node, at the version .nvmrc pins (the extension's README says why it is 22).
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # The env block is scoped to this one step on purpose. An unset repository variable arrives
+      # as an empty string, and an empty PLASMO_PUBLIC_* in the build step's environment would win
+      # over the file written here — Plasmo never overrides a variable the process already has.
+      - name: Write the extension's build configuration
+        working-directory: apps/extension
+        env:
+          PLASMO_PUBLIC_WIDGET_API_URL: ${{ vars.PLASMO_PUBLIC_WIDGET_API_URL }}
+          PLASMO_PUBLIC_COGNITO_USER_POOL_ID: ${{ vars.PLASMO_PUBLIC_COGNITO_USER_POOL_ID }}
+          PLASMO_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.PLASMO_PUBLIC_COGNITO_CLIENT_ID }}
+          PLASMO_PUBLIC_COGNITO_REGION: ${{ vars.PLASMO_PUBLIC_COGNITO_REGION }}
+          FRICTIONLESS_CUSTOMTAG_URL: ${{ vars.FRICTIONLESS_CUSTOMTAG_URL }}
+          PLASMO_PUBLIC_TAG_URL: ${{ vars.PLASMO_PUBLIC_TAG_URL }}
+          PLASMO_PUBLIC_TAG_ORIGIN: ${{ vars.PLASMO_PUBLIC_TAG_ORIGIN }}
+          CRX_PUBLIC_KEY: ${{ vars.CRX_PUBLIC_KEY }}
+        # Unset, the service URL is production's, because this is the production build. An engineer
+        # trying a branch zip against a local or staging service switches to it in the extension,
+        # under Settings > Service connection. The deployed assistant is external-service:
+        #   staging     https://external-service.dmp.mediajel.ninja/api/assistant
+        #   production  https://external-service.dmp.cnna.io/api/assistant
+        run: |
+          {
+            echo "PLASMO_PUBLIC_WIDGET_API_URL=${PLASMO_PUBLIC_WIDGET_API_URL:-https://external-service.dmp.cnna.io/api/assistant}"
+            echo "PLASMO_PUBLIC_COGNITO_USER_POOL_ID=${PLASMO_PUBLIC_COGNITO_USER_POOL_ID}"
+            echo "PLASMO_PUBLIC_COGNITO_CLIENT_ID=${PLASMO_PUBLIC_COGNITO_CLIENT_ID}"
+            echo "PLASMO_PUBLIC_COGNITO_REGION=${PLASMO_PUBLIC_COGNITO_REGION}"
+            echo "PLASMO_PUBLIC_FRICTIONLESS_CUSTOMTAG_URL=${FRICTIONLESS_CUSTOMTAG_URL}"
+            echo "PLASMO_PUBLIC_TAG_URL=${PLASMO_PUBLIC_TAG_URL}"
+            echo "PLASMO_PUBLIC_TAG_ORIGIN=${PLASMO_PUBLIC_TAG_ORIGIN:-https://tags.cnna.io}"
+            echo "CRX_PUBLIC_KEY=${CRX_PUBLIC_KEY}"
+          } > .env.production
+          # Names only, never values.
+          {
+            echo "### Build configuration"
+            echo
+            for name in PLASMO_PUBLIC_WIDGET_API_URL PLASMO_PUBLIC_COGNITO_USER_POOL_ID \
+                        PLASMO_PUBLIC_COGNITO_CLIENT_ID PLASMO_PUBLIC_COGNITO_REGION \
+                        FRICTIONLESS_CUSTOMTAG_URL PLASMO_PUBLIC_TAG_URL PLASMO_PUBLIC_TAG_ORIGIN \
+                        CRX_PUBLIC_KEY; do
+              if [ -n "${!name}" ]; then echo "- set: \`$name\`"; else echo "- **missing**: \`$name\`"; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          for name in PLASMO_PUBLIC_COGNITO_USER_POOL_ID PLASMO_PUBLIC_COGNITO_CLIENT_ID PLASMO_PUBLIC_COGNITO_REGION; do
+            [ -n "${!name}" ] || echo "::warning title=Extension configuration::$name is not set, so this zip cannot sign in (no generate, deploy or activity)."
+          done
+          [ -n "$CRX_PUBLIC_KEY" ] || echo "::warning title=Extension configuration::CRX_PUBLIC_KEY is not set, so the extension id changes on every reinstall, which orphans saved jobs."
+
+      - name: Type check and lint
+        run: bun x turbo run check lint --filter=@mediajel/extension
+
+      # Bun 1.3 can stall between printing a test file's name and running its first test when the
+      # machine's CPUs are busy (oven-sh/bun#31653): nothing fails and nothing prints, so the job
+      # would sit there until its timeout. The suite finishes in seconds, so an attempt still going
+      # after two minutes is that stall rather than a slow test: it is stopped and run again, up to
+      # four times. A failing test fails the step on the first attempt; only a stall is retried.
+      - name: Test
+        working-directory: apps/extension
+        run: |
+          for attempt in 1 2 3 4; do
+            code=0
+            timeout --kill-after=10s 2m bun run test || code=$?
+            case "$code" in
+              124|137) echo "::warning title=bun test stalled::Attempt $attempt of 4 stalled and was stopped (oven-sh/bun#31653)." ;;
+              *) exit "$code" ;;
+            esac
+          done
+          exit 1
+
+      # The import allowlist the deploy gate enforces and the schema the model answers in exist twice:
+      # in packages/assistant-core, which the extension verifies and parses with, and in the assistant
+      # service (amplication-nestjs-microservices' external-service), which cannot import it. The
+      # server-contract test compares them; here it compares with the service's master, which is what
+      # production runs. That repo is private, so this needs a token that can read its contents, as
+      # the repository secret AMPLICATION_READ_TOKEN. Without one the step says so and passes, as the
+      # comparison did before it moved here: it then ran only on a machine with both checkouts.
+      - name: Compare with the assistant service's copies
+        env:
+          AMPLICATION_READ_TOKEN: ${{ secrets.AMPLICATION_READ_TOKEN }}
+        run: |
+          if [ -z "$AMPLICATION_READ_TOKEN" ]; then
+            echo "::warning title=Service contract not compared::Add the repository secret AMPLICATION_READ_TOKEN (read access to the contents of MediaJel/amplication-nestjs-microservices) so this build compares the extension's import allowlist and output schema with the deployed service's."
+            exit 0
+          fi
+          copy="$RUNNER_TEMP/amplication"
+          service=apps/external-service/src/features/integrations-assistant
+          for file in services/rewrite-imports.ts dto/generate.dto.ts; do
+            mkdir -p "$copy/$service/$(dirname "$file")"
+            curl -fsSL --retry 3 \
+              -H "Authorization: Bearer $AMPLICATION_READ_TOKEN" \
+              -H "Accept: application/vnd.github.raw+json" \
+              -o "$copy/$service/$file" \
+              "https://api.github.com/repos/MediaJel/amplication-nestjs-microservices/contents/$service/$file?ref=master"
+          done
+          cd packages/assistant-core
+          # Retried on a stall only, for the same reason as the step above.
+          for attempt in 1 2 3 4; do
+            code=0
+            AMPLICATION_REPO="$copy" timeout --kill-after=10s 2m bun test --preload ./test/setup.ts test/server-contract.test.ts || code=$?
+            case "$code" in
+              124|137) echo "::warning title=bun test stalled::Attempt $attempt of 4 stalled and was stopped (oven-sh/bun#31653)." ;;
+              *) exit "$code" ;;
+            esac
+          done
+          exit 1
+
+      - name: Build and package
+        run: bun x turbo run build --filter=@mediajel/extension
+
+      - name: Check the package before publishing it
+        working-directory: apps/extension
+        run: |
+          # An unset PLASMO_PUBLIC_* leaves a literal placeholder in host_permissions; Chrome refuses
+          # to load such an extension at all.
+          if grep -q '"\$PLASMO_PUBLIC' dist/chrome-mv3-prod/manifest.json; then
+            echo "::error title=Manifest placeholder::An unset PLASMO_PUBLIC_* left a placeholder in the manifest."
+            grep '\$PLASMO_PUBLIC' dist/chrome-mv3-prod/manifest.json
+            exit 1
+          fi
+          # The assistant module lives in external-service; internal-service is the one it reads
+          # tag activity from. A zip pointed there asks the wrong service for everything.
+          url=$(grep '^PLASMO_PUBLIC_WIDGET_API_URL=' .env.production | cut -d= -f2-)
+          case "$url" in
+            *internal-service*)
+              echo "::error title=Wrong service::PLASMO_PUBLIC_WIDGET_API_URL names internal-service; the assistant is external-service."
+              exit 1 ;;
+          esac
+          # Parcel names its runtime global after the project root's package. parcelRequire07df is
+          # the tag's own: an extension bundled under it would replace the tag's module registry on
+          # every page the bridge runs in, and break every MediaJel tag there.
+          if grep -rl 'parcelRequire07df' dist/chrome-mv3-prod; then
+            echo "::error title=Parcel runtime collision::The bundle uses the tag's Parcel runtime global (parcelRequire07df)."
+            exit 1
+          fi
+          echo "This zip talks to: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Name the zip
+        id: zip
+        run: |
+          version=$(node -p "require('./apps/extension/package.json').version")
+          file="mediajel-integrations-assistant-${version}-${GITHUB_SHA::7}.zip"
+          cp apps/extension/dist/chrome-mv3-prod.zip "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          { echo; echo "Artifact: \`$file\`"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # archive: false uploads the zip as it is (no zip-in-a-zip); the artifact takes the file's name.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.zip.outputs.file }}
+          archive: false
+          if-no-files-found: error
