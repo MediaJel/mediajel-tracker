@@ -81,7 +81,10 @@ panel is bound to; a new site opens on Overview.
   stored), and — only while a panel is open — other vendors' Snowplow trackers, under "Other".
   Each tab keeps its last 300 events in session storage, and lets the oldest go past that.
 - **Tracking setup** — the job: record the event, mark it, write the tag, prove it here, deploy
-  it. The carbon stack and its pinned action.
+  it. The carbon stack and its pinned action. A deploy commits the whole file, so it will not
+  replace one the custom-tags team wrote that sets `window.overrides`, exports code other tag
+  files import, or imports another tag file (`replacementBlockers` in assistant-core); the step
+  names the reason and leaves that file to the team.
 
 Under every app ID, in Overview and Analytics, "Tag configuration" opens into the tag's whole
 setup: every parameter it runs with, grouped and labelled, from the highest-ranked source that has

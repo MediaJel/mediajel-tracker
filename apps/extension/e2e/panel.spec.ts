@@ -148,6 +148,20 @@ const writeRefusedAddress = async (page: Page): Promise<void> => {
   await field.blur();
 };
 
+/**
+ * Verify approved, which reads both candidate files from the repo, then the advertiser's file
+ * chosen over the suggested site file.
+ */
+const chooseAdvertiserFile = async (page: Page): Promise<void> => {
+  await openView("setup")(page);
+  await page.locator("button", { hasText: "Approve and continue" }).click();
+  const advertiser = page.locator("[data-slot=radio-group-item]", { hasText: "Everywhere this advertiser runs" });
+  await advertiser.getByText("A hand-written tag is here").waitFor();
+  await advertiser.click();
+  await page.locator("[role=note]", { hasText: /can.t replace it:/ }).scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+};
+
 /** A job screen is ready when its section is drawn under the strip. */
 const job = (selector: string): string[] => [selector, "[data-slot=view-tabs]"];
 /** A job scenario lives on the setup view; the stub opens on Overview. */
@@ -174,6 +188,8 @@ const SCENARIOS: Scenario[] = [
   // Everything else about the job is unchanged — recording and proving are still offered.
   setup("job-home-refused", "[data-slot=setup-refusal]"),
   setup("job-deploy-refused", "[data-slot=action-consequence][data-blocked]"),
+  // A hand-written file the assistant may not replace: why, in the panel, and Deploy held where it is.
+  { name: "job-deploy-kept", ready: job("[data-slot=action-consequence][data-blocked]"), act: chooseAdvertiserFile },
   setup("job-done", "[data-slot=links]"),
   { name: "settings", ready: ["[aria-label='Assistant settings']"], act: click("button[aria-label=Settings]") },
   // Service connection: staging stamped in the letterhead; an address refused; another pool's sign-in.

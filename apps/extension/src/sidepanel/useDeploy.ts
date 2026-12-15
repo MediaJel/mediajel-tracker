@@ -1,5 +1,6 @@
 import { Dispatch, SetStateAction, useCallback, useMemo, useState } from "react";
 
+import { replacementBlockers } from "@mediajel/assistant-core/deploy/replace";
 import { deployTargets } from "@mediajel/assistant-core/deploy/targets";
 import { AssistantReadiness, deployBlockedBecause } from "@mediajel/assistant-core/state/machine";
 import { WidgetSession } from "@mediajel/assistant-core/types";
@@ -8,7 +9,7 @@ import { ask } from "~/bridge/api";
 import { errorMessage } from "~/lib/errors";
 import type { ExistingTag } from "~/service/client";
 import { AppFlowState } from "~/ui/contract";
-import { TargetState } from "~/ui/screens/DeploySection";
+import { TargetState, keptFile } from "~/ui/screens/DeploySection";
 
 import { Pending, settle } from "./useFlow";
 
@@ -26,8 +27,12 @@ const unread = (targets: ReturnType<typeof deployTargets>, existing: null | "che
   appId: targets.appId ? { info: targets.appId, existing } : null,
 });
 
-const existingOf = (file: ExistingTag): TargetState["existing"] =>
-  file.exists ? { preview: (file.content ?? "").slice(0, 400), sha: file.sha ?? "" } : "new";
+/** The file as read: its start for the panel, its sha for the commit, and — from the whole of it — whether it may be replaced. */
+const existingOf = (file: ExistingTag): TargetState["existing"] => {
+  if (!file.exists) return "new";
+  const content = file.content ?? "";
+  return { preview: content.slice(0, 400), sha: file.sha ?? "", blockers: replacementBlockers(content) };
+};
 
 /** Reads one candidate file from the repo so the choice shows new-vs-update honestly. */
 const look = async (state: TargetState, unavailable: (reason: string) => void): Promise<TargetState> => {
@@ -111,7 +116,7 @@ export const useDeploy = ({ tabId, setPending, session, site, appId, ready }: De
 
   const deploy = useCallback(async () => {
     const current = chosen(selected, targets);
-    if (!current) return;
+    if (!current || keptFile(current)) return;
     setDeploying(true);
     setPending("deploying");
     setDeployError("");

@@ -17,9 +17,16 @@ import { RadioGroup, RadioGroupItem } from "~/ui/components/ui/radio-group";
 
 export interface TargetState {
   info: DeployTargetInfo;
-  /** null = not checked yet; "checking"; "new"; or the existing file (widget keeps the sha). */
-  existing: null | "checking" | "new" | { preview: string; sha: string };
+  /**
+   * null = not checked yet; "checking"; "new"; or the existing file (widget keeps the sha), with
+   * the reasons a generated tag must not replace it — empty when it may (`replacementBlockers`).
+   */
+  existing: null | "checking" | "new" | { preview: string; sha: string; blockers: string[] };
 }
+
+/** Whether the file there holds what a generated tag must not replace: the panel says why, and Deploy does nothing. */
+export const keptFile = ({ existing }: TargetState): boolean =>
+  existing !== null && typeof existing === "object" && existing.blockers.length > 0;
 
 type Kind = "domain" | "app-id";
 
@@ -116,11 +123,17 @@ const Tick = (): ReactNode => (
   </svg>
 );
 
+/** A file the repo already holds: one a deploy replaces, or one the assistant must leave alone. */
+const existingWords = (existing: Extract<TargetState["existing"], object>): string =>
+  existing.blockers.length > 0
+    ? "A hand-written tag is here — the assistant can’t replace it"
+    : "A tag is already here — deploying replaces it";
+
 /** What the repo said about the file so far: nothing yet, checking, or that one is already there. */
 const RepoNote = ({ existing }: { existing: TargetState["existing"] }): ReactNode => {
   if (existing === "checking") return <small className="text-sm text-ink-faint">checking the repo…</small>;
   if (existing && typeof existing === "object") {
-    return <small className="text-sm text-warning-text">A tag is already here — deploying replaces it</small>;
+    return <small className="text-sm text-warning-text">{existingWords(existing)}</small>;
   }
   return null;
 };
@@ -217,17 +230,37 @@ const CommitLine = ({
   );
 };
 
+/**
+ * A file the assistant must not replace, and why: what it holds would be lost or broken by a
+ * whole new file, and the custom-tags team, not this panel, is who changes it.
+ */
+const KeptFile = ({ path, blockers }: { path: string; blockers: string[] }): ReactNode => (
+  <Alert tone="warn" role="note" className="mb-3">
+    <p>{path} already exists, and the assistant can’t replace it:</p>
+    <ul className="m-0 mb-1.5 pl-[18px]">
+      {blockers.map((blocker) => (
+        <li key={blocker}>{blocker}.</li>
+      ))}
+    </ul>
+    <p>Choose the other file if it’s free, or ask the custom-tags team to change this one.</p>
+  </Alert>
+);
+
 /** The file the deploy would overwrite, shown so the choice reads new-vs-update honestly. */
-const ExistingFile = ({ current }: { current: TargetState }): ReactNode =>
-  current.existing !== null && typeof current.existing === "object" ? (
+const ExistingFile = ({ current }: { current: TargetState }): ReactNode => {
+  const existing = current.existing;
+  if (existing === null || typeof existing !== "object") return null;
+  if (existing.blockers.length > 0) return <KeptFile path={current.info.path} blockers={existing.blockers} />;
+  return (
     <Alert tone="warn" role="note" className="mb-3">
       <p>
         {current.info.path} already exists. Deploying replaces it (the commit reads “Update … tag”). Current file
         begins:
       </p>
-      <Machine>{current.existing.preview}</Machine>
+      <Machine>{existing.preview}</Machine>
     </Alert>
-  ) : null;
+  );
+};
 
 type ChoiceProps = Pick<
   DeploySectionProps,

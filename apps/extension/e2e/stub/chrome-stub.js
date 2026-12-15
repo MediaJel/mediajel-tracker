@@ -875,6 +875,9 @@
     "job-verify-problems": { step: "verify", session: { verify: { captured: [CAPTURE_BAD], errors: [] } } },
     "job-deploy": { step: "deploy" },
     "job-deploy-refused": { step: "deploy", refusedBy: "Acme Cannabis" },
+    // The advertiser's file is one the custom-tags team wrote: Deploy stays put and the panel says why.
+    // Opened on Verify, so approving it reads the repo the way the real step does.
+    "job-deploy-kept": { step: "verify", keptFile: true },
     "job-home-refused": { step: "home", refusedBy: "Acme Cannabis" },
     "job-done": { step: "done" },
     settings: {
@@ -1075,10 +1078,33 @@
     return null;
   };
 
+  /** A tag the assistant deployed before, in the generator's shape: the assistant may replace it. */
+  const GENERATED_BEFORE = [
+    'import { isTrackTransLoaded } from "../libs/utils/is-trackTrans-loaded";',
+    "",
+    "const acmeCannabis = () => {",
+    "  isTrackTransLoaded(() => {",
+    "    window.dataLayer = window.dataLayer || [];",
+  ].join("\n");
+
+  /** A file the custom-tags team wrote: the factory's configuration, which a generated file cannot carry over. */
+  const HAND_WRITTEN = [
+    "const override_5b677990 = () => {",
+    "  window.overrides = {};",
+    '  const overrides = { "s2.pv": "17852", "s2.tr": "17853", environment: "dutchie" };',
+    "  window.overrides = overrides;",
+    "};",
+    "override_5b677990();",
+  ].join("\n");
+
   const existingTag = (kind) =>
     kind === "domain"
       ? { exists: false }
-      : { exists: true, sha: "9f3c2ab7e1d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2", content: `${CODE.slice(0, 160)}…` };
+      : {
+          exists: true,
+          sha: "9f3c2ab7e1d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2",
+          content: scenario.keptFile ? HAND_WRITTEN : `${GENERATED_BEFORE}…`,
+        };
 
   const deploy = (kind) => {
     stepTo("done", { deploy: { ...DEPLOY, kind } });

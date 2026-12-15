@@ -16,7 +16,7 @@ import Stamp from "~/ui/components/Stamp";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/ui/components/ui/collapsible";
 import { AppFlowState, AppHandlers, JOB_TITLES, TagAccessState } from "~/ui/contract";
 import CodeSection from "~/ui/screens/CodeSection";
-import DeploySection from "~/ui/screens/DeploySection";
+import DeploySection, { TargetState, keptFile } from "~/ui/screens/DeploySection";
 import EvidenceSection from "~/ui/screens/EvidenceSection";
 import RecordSection from "~/ui/screens/RecordSection";
 import VerifySection from "~/ui/screens/VerifySection";
@@ -257,10 +257,20 @@ const verifyAction = ({ session, handlers }: SetupViewProps): Action => {
   return captured.length > 0 ? approveAction(session, captured, handlers) : waitingAction(session.goal);
 };
 
+/** The deploy target the choice names, or null when it names an advertiser file there is none of. */
+const chosenTarget = (flow: AppFlowState): TargetState | null =>
+  flow.deploy.selected === "domain" ? flow.deploy.targets.domain : flow.deploy.targets.appId;
+
 /** Whether the chosen deploy target already holds a file, so the action says update rather than deploy. */
 const updatesExisting = (flow: AppFlowState): boolean => {
-  const current = flow.deploy.selected === "domain" ? flow.deploy.targets.domain : flow.deploy.targets.appId;
+  const current = chosenTarget(flow);
   return !!current?.existing && typeof current.existing === "object";
+};
+
+/** Why Deploy cannot run on the chosen file whatever Settings says: the panel above says what the file holds. */
+const keptBlock = (flow: AppFlowState): string => {
+  const current = chosenTarget(flow);
+  return current && keptFile(current) ? "The assistant can’t replace this file — see why above." : "";
 };
 
 const deployLabel = (flow: AppFlowState): string => {
@@ -268,11 +278,18 @@ const deployLabel = (flow: AppFlowState): string => {
   return updatesExisting(flow) ? "Update on master" : "Deploy to master";
 };
 
-const deployClick = ({ flow, handlers, onOpenSettings, tagAccess }: SetupViewProps): (() => void) | undefined => {
+/**
+ * A block Settings cannot fix: a tag that belongs to another org, or a file the assistant may not
+ * replace. There is nothing in Settings to change for either.
+ */
+const settingsCannotFix = ({ flow, tagAccess }: SetupViewProps): boolean =>
+  tagAccess.status === "refused" || keptBlock(flow) !== "";
+
+const deployClick = (props: SetupViewProps): (() => void) | undefined => {
+  const { flow, handlers, onOpenSettings } = props;
   if (flow.deploy.deploying) return undefined;
-  // A block Settings can fix sends the operator there. A tag that belongs to another org is not
-  // one of those: there is nothing in Settings to change, so the button stays put and says why.
-  if (tagAccess.status === "refused") return undefined;
+  // A block Settings can fix sends the operator there; one it cannot leaves the button where it is, saying why.
+  if (settingsCannotFix(props)) return undefined;
   return flow.deploy.deployBlocked ? onOpenSettings : handlers.onDeploy;
 };
 
@@ -280,7 +297,7 @@ const deployAction = (props: SetupViewProps): Action => ({
   label: deployLabel(props.flow),
   consequence: "Commits to master of the frictionless repo. Live after its CI, with no review in between.",
   onClick: deployClick(props),
-  blocked: props.flow.deploy.deployBlocked,
+  blocked: keptBlock(props.flow) || props.flow.deploy.deployBlocked,
   sends: true,
 });
 
