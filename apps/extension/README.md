@@ -104,7 +104,11 @@ and attributes the deploy commit to whoever it says signed in.
 ## Build configuration
 
 Only `PLASMO_PUBLIC_*` names reach extension code. Copy `.env.example` to `.env.development` for
-`plasmo dev`, or `.env.production` for a build; CI writes the latter from the CircleCI context.
+`plasmo dev`, or `.env.production` for a build. CI writes the latter itself, from the same names:
+CircleCI's `build-extension` job from its STAGING context, and the GitHub Actions workflow
+(`.github/workflows/extension.yml`) from the repository's Actions variables. Both read
+`FRICTIONLESS_CUSTOMTAG_URL`, the tag build's own name for it, into
+`PLASMO_PUBLIC_FRICTIONLESS_CUSTOMTAG_URL`.
 
 | Name | What it is |
 |---|---|
@@ -116,6 +120,16 @@ Only `PLASMO_PUBLIC_*` names reach extension code. Copy `.env.example` to `.env.
 
 An unset `PLASMO_PUBLIC_*` used in `host_permissions` leaves a literal `$NAME/*` in the manifest,
 which Chrome refuses to load. CI fails the build on that rather than shipping it.
+
+### Getting a build
+
+Every push that changes the extension, or a package it builds from, builds it on GitHub. Open
+Actions → **Extension** → the run, and download the artifact
+`mediajel-integrations-assistant-<version>-<commit>.zip` (kept 90 days). Unzip it, then load the
+folder at `chrome://extensions` with Developer mode on (**Load unpacked**). The run's summary lists
+the variables the build had, by name, and the service URL it talks to. With none set, that is
+`http://localhost:3011/api/assistant`, and the build cannot sign in. CircleCI's `build-extension`
+job keeps a zip too, built from its own context.
 
 ## Local development
 
