@@ -89,10 +89,10 @@ export const makeSession = (overrides: Partial<WidgetSession> = {}): WidgetSessi
  * A real shipped frictionless tag, kept here as a fixture.
  *
  * It used to be imported from the knowledge base, which now lives in the assistant service
- * (apps/assistant-api) rather than in the client — but the verify runner still has to prove it
- * can rewrite and run the genuine article, not a toy. Copied rather than referenced across the
- * repo boundary on purpose: this is a test fixture and should stay stable even when the
- * service's prompt corpus changes.
+ * (amplication-nestjs-microservices' external-service) rather than in the client — but the verify
+ * runner still has to prove it can rewrite and run the genuine article, not a toy. Copied rather
+ * than referenced across the repo boundary on purpose: this is a test fixture and should stay
+ * stable even when the service's prompt corpus changes.
  */
 export const REAL_DATALAYER_TAG = `// Real shipped tag — GA4 purchase push on the dataLayer (the most common shape).
 import { datalayerSource } from "../libs/sources/google-datalayer-source";
