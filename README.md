@@ -1,6 +1,4 @@
-<h1 align="center"><strong>Mediajel universal tracker</strong></h1>
-
-<div align="center"><img src="https://github.com/MediaJel/mediajel-tracker/raw/staging/public/logo.png"width="200" height="200" /></div>
+<div align="center"><img src="docs/images/social-preview.png" alt="MediaJel Universal Tracker" /></div>
 
 <p align="center">
   A <a href="https://bun.sh">Bun</a> + <a href="https://turbo.build/repo">Turborepo</a> monorepo
