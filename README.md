@@ -360,7 +360,27 @@ env var (`MJ_STAGING_COLLECTOR_URL` for a tag loaded with `test`), both baked in
 ```
 
 An override can also switch off something the tag's own URL asks for. Set `disabledParams` to a
-comma-separated list of parameter names and the tag runs as if it had never carried them:
+comma-separated list of parameter names and the tag runs as if it had never carried them.
+
+A tag's overrides are normally declared in its app-ids file in the custom tags repo
+(`mediajel-frictionless-custom-tag`), which the dashboard's Update Tag form writes. That file belongs
+to one appId, so its object is flat, and `disabledParams` is one more key in it:
+
+```ts
+// src/app-ids/<appId>.ts
+const overrides = {
+  "disabledParams": "plugin,conversionId,conversionLabel"
+};
+
+window.overrides = overrides;
+```
+
+With that file, a tag installed with `plugin=googleAds&conversionId=…&conversionLabel=…` runs without
+the Google Ads plugin. Keep an app-ids file flat: the dashboard's form reads and rewrites only the flat
+object.
+
+A page, or a `domains` file in the same repo, that keys `window.overrides` by appId sets it inside
+that tag's entry:
 
 ```html
 <script>
