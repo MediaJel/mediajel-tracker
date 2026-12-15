@@ -10,8 +10,17 @@
 
 ---
 
+## Demo
+
+The interactive trainer runs real tracker code and validates the resulting events against Snowplow Micro.
+
+![MediaJel Integrations training environment](docs/images/integrations-training.png)
+
+**[Watch the 17-second lesson demo](docs/images/snowplow-micro-demo.webm)** — add the tracker, run the lesson, and pass all three event checks.
+
 ## Table of contents
 
+- [Demo](#demo)
 - [Overview](#overview)
 - [Project structure](#project-structure)
 - [Prerequisites](#prerequisites)
