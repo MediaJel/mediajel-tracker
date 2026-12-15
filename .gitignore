@@ -5,7 +5,8 @@ node_modules/
 dist/
 
 # Generated API docs (jsdoc / better-docs)
-/docs/
+/docs/*
+!/docs/images/
 
 # Caches
 .cache/
