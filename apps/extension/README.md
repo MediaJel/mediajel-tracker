@@ -145,15 +145,16 @@ Every push that changes the extension, or a package it builds from, type checks,
 builds it on GitHub. Open Actions → **Extension** → the run, and download the artifact
 `mediajel-integrations-assistant-<version>-<commit>.zip` (kept 90 days). Unzip it, then load the
 folder at `chrome://extensions` with Developer mode on (**Load unpacked**). The run's summary lists
-the variables the build had, by name, and the service URL it talks to. With none set, that is
-`http://localhost:3011/api/assistant`, and the build cannot sign in.
+the variables the build had, by name, and the service URL it talks to. Unset, the service URL is
+production's, `https://external-service.dmp.cnna.io/api/assistant`. Without the Cognito variables
+the build cannot sign in at all.
 
 ## Local development
 
 ```sh
 nvm use                                 # Node 22 — see below; the repo root carries an .nvmrc
 bun install
-cp .env.example .env.development        # point WIDGET_API_URL at http://localhost:3011
+cp .env.example .env.development        # production values; a local service is http://localhost:3011/api/assistant
 bun run dev                             # then load dist/chrome-mv3-dev at chrome://extensions
 ```
 

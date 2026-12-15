@@ -72,13 +72,14 @@ jobs:
           PLASMO_PUBLIC_TAG_URL: ${{ vars.PLASMO_PUBLIC_TAG_URL }}
           PLASMO_PUBLIC_TAG_ORIGIN: ${{ vars.PLASMO_PUBLIC_TAG_ORIGIN }}
           CRX_PUBLIC_KEY: ${{ vars.CRX_PUBLIC_KEY }}
-        # Unset, the service URL is a local one (where an engineer testing a branch zip runs it
-        # anyway). The deployed assistant is external-service —
+        # Unset, the service URL is production's, because this is the production build. An engineer
+        # trying a branch zip against a local or staging service switches to it in the extension,
+        # under Settings > Service connection. The deployed assistant is external-service:
         #   staging     https://external-service.dmp.mediajel.ninja/api/assistant
         #   production  https://external-service.dmp.cnna.io/api/assistant
         run: |
           {
-            echo "PLASMO_PUBLIC_WIDGET_API_URL=${PLASMO_PUBLIC_WIDGET_API_URL:-http://localhost:3011/api/assistant}"
+            echo "PLASMO_PUBLIC_WIDGET_API_URL=${PLASMO_PUBLIC_WIDGET_API_URL:-https://external-service.dmp.cnna.io/api/assistant}"
             echo "PLASMO_PUBLIC_COGNITO_USER_POOL_ID=${PLASMO_PUBLIC_COGNITO_USER_POOL_ID}"
             echo "PLASMO_PUBLIC_COGNITO_CLIENT_ID=${PLASMO_PUBLIC_COGNITO_CLIENT_ID}"
             echo "PLASMO_PUBLIC_COGNITO_REGION=${PLASMO_PUBLIC_COGNITO_REGION}"
