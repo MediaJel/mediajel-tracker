@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Per-platform environment data sources (38 integrations) and audience segment builders for the MediaJel tracker.",
   "private": true,
-  "license": "ISC",
+  "license": "MIT",
   "exports": {
     "./*": "./src/*.ts"
   },
