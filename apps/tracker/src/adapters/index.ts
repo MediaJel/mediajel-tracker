@@ -9,6 +9,7 @@ import withEnsureBasketItemsOrderId from "@mediajel/tracker-core/snowplow/extens
 import withRegisterThirdPartyTagsExtension from "@mediajel/tracker-core/snowplow/extensions/register-third-party-tags";
 import { exposeToPage } from "@mediajel/tracker-core/snowplow/page-api";
 import { QueryStringContext } from "@mediajel/tracker-core/types";
+import { announceTag } from "@mediajel/tracker-core/utils/announce";
 import { parsePlugins } from "@mediajel/tracker-core/utils/parse-plugins";
 
 const loadAdapters = async (context: QueryStringContext): Promise<void> => {
@@ -38,6 +39,7 @@ const loadAdapters = async (context: QueryStringContext): Promise<void> => {
 
   // window.trackTrans, trackSignUp, addToCart and removeFromCart: one set per page, joined by every tag.
   exposeToPage(tracker);
+  announceTag(context, "running");
 
   switch (context.event) {
     case "transaction":
