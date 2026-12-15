@@ -205,7 +205,7 @@ on the light sheet, so it stays a border colour.
 closed by default, its trigger the words "Tag configuration" with the chevron, in the display face
 like the tally's own controls. Open, it is the tag's whole setup in words, from the highest-ranked
 source that has spoken — the tag's own `record` event on the wire, after any overrides on the
-page; else its announcement; else the script on the page — and a source line says which. Identity
+page; else the script on the page — and a source line says which. Identity
 (app ID, environment, version with the SDK it implies, event, collector), Audience segments
 (LiquidM; Nexxen page-view and transaction beacons; Dstillery page-view and transaction, with a
 legacy name noted and `00000` printed as "not configured (tag default)"), Plugins, Controls, and

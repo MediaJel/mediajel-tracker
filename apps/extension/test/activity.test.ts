@@ -87,16 +87,12 @@ describe("the tag the main panel strips", () => {
 });
 
 describe("a tag's state, in words", () => {
-  const record = (
-    appId: string,
-    state: "installed" | "held-back" | "running" | "sending" | "opted-out" | "disabled" | "failed",
-  ) => ({
+  const record = (appId: string, state: "installed" | "held-back" | "running" | "sending" | "opted-out") => ({
     appId,
     state,
     environment: "",
     version: "",
     event: "",
-    announced: false,
     firstSeenAt: 0,
     collector: "",
     enabled: true,
@@ -114,7 +110,7 @@ describe("a tag's state, in words", () => {
   });
 
   test("every state has a label, and none asks for a reload", () => {
-    for (const state of ["installed", "held-back", "running", "sending", "opted-out", "disabled", "failed"] as const) {
+    for (const state of ["installed", "held-back", "running", "sending", "opted-out"] as const) {
       expect(stateLabel(state)).not.toMatch(/reload/i);
     }
     expect(stateLabel("held-back")).toContain("page-speed plugin");

@@ -145,7 +145,6 @@ const UP: { [K in BridgeUp["type"]]: Handler<K> } = {
     void armTab(tabId, site, sendToTab);
   },
   "tags-running": (tabId, site, message) => publish(tabId, site, { kind: "running", appIds: message.appIds }),
-  "tag-announced": (tabId, site, message) => publish(tabId, site, { kind: "announced", tag: message.tag }),
   "page-facts": (tabId, site, message) => publish(tabId, site, { kind: "facts", facts: message.facts }),
   settled: async (tabId, site) => {
     await publish(tabId, site, { kind: "settled" });

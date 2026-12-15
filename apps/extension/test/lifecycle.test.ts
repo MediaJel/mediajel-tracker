@@ -121,7 +121,7 @@ describe("what the panel is told about the page", () => {
     try {
       const view = await open();
       expect(view?.tags).toMatchObject([
-        { appId: "Eaze", state: "installed", environment: "production", version: "2", announced: false },
+        { appId: "Eaze", state: "installed", environment: "production", version: "2" },
       ]);
       expect(view?.status.appId).toBe("Eaze");
 

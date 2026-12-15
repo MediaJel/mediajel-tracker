@@ -14,7 +14,6 @@
     "apps/extension/e2e/*.spec.ts",
     "apps/extension/e2e/stub/chrome-stub.js",
     "apps/extension/e2e/build-preview.mjs",
-    "apps/extension/e2e/build-announcing-tag.mjs",
     "apps/extension/e2e/vendor-tag.mjs"
   ],
   // Unit tests run with `bun test test/` in each workspace (`turbo run test:unit`). fallow ships no bun-test plugin, so

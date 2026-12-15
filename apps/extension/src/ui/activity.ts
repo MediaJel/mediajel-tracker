@@ -35,8 +35,6 @@ const STATE_LABELS: Record<TagState, string> = {
   running: "running, nothing sent yet",
   sending: "sending events",
   "opted-out": "not tracking: this browser sends GPC/DNT",
-  disabled: "disabled (enable=false)",
-  failed: "failed to start",
 };
 
 /** A tag's state as the report prints it beside its configuration. */

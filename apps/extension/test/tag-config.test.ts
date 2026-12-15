@@ -16,7 +16,6 @@ const record = (overrides: Partial<TagRecord> = {}): TagRecord => ({
   environment: "dutchie",
   version: "2",
   event: "",
-  announced: false,
   firstSeenAt: 0,
   collector: "collector-azsx401.dmp.cnna.io",
   enabled: true,
@@ -107,7 +106,7 @@ describe("the configuration slip", () => {
         params: { zeta: "1", alpha: "2", logs: "false", tag: "<script>", mediajelAppId: "x" },
         src: "https://tags.cnna.io/?appId=x",
         element: "",
-        source: "announcement",
+        source: "record",
       },
     });
     const view = configurationOf(tag)!;
@@ -118,7 +117,7 @@ describe("the configuration slip", () => {
     ]);
     expect(entry(tag, "Enabled")?.value).toBe("no (enable=false)");
     expect(entry(tag, "Logging")?.value).toBe("false");
-    expect(view.source).toBe("From the tag’s announcement.");
+    expect(view.source).toBe("From the tag’s own record event, after any overrides on the page.");
     expect(view.markup).toBe("https://tags.cnna.io/?appId=x");
   });
 });

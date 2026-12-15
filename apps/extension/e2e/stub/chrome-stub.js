@@ -60,7 +60,6 @@
     environment: "production",
     version: "2",
     event: "",
-    announced: false,
     firstSeenAt: NOW - 90_000 + index * 1_000,
     collector: COLLECTOR,
     enabled: true,

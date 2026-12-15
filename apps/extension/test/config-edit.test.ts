@@ -23,7 +23,6 @@ const tag = (params: Record<string, string>, over: Partial<TagRecord> = {}): Tag
   environment: "dutchie",
   version: "2",
   event: "",
-  announced: false,
   firstSeenAt: 0,
   collector: "collector-azsx401.dmp.cnna.io",
   enabled: true,

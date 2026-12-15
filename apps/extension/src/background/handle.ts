@@ -42,23 +42,12 @@ import { readSettings, writeSettings } from "~/store/settings";
 const statusOf = async (tabId: number, site: string): Promise<TrackerStatus> =>
   trackerStatus(await tagsOfTab(tabId, site));
 
-const slimTag = ({
+const slimTag = ({ appId, state, environment, version, event, firstSeenAt }: TagRecord): TagRecord => ({
   appId,
   state,
   environment,
   version,
   event,
-  announced,
-  error,
-  firstSeenAt,
-}: TagRecord): TagRecord => ({
-  appId,
-  state,
-  environment,
-  version,
-  event,
-  announced,
-  ...(error === undefined ? {} : { error }),
   firstSeenAt,
   collector: "",
   enabled: true,

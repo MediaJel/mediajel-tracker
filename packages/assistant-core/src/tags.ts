@@ -1,25 +1,26 @@
-import { TagSummary, tagParams } from "@mediajel/assistant-core/context";
+import { TagSummary } from "@mediajel/assistant-core/context";
 
 /**
  * What is known about the MediaJel tags on one tab's page, and how each new piece of evidence
  * changes it.
  *
  * Evidence arrives from several places at different times — the page's Snowplow queue naming the
- * trackers it holds, the script elements read out of the page, a beacon heard on the wire, the tag
- * announcing itself, the tag's own record event — and none of them sees the whole picture. This
+ * trackers it holds, the script elements read out of the page, a beacon heard on the wire, the
+ * tag's own record event — and none of them sees the whole picture. The tag itself puts nothing on
+ * the page for this: `window.tracker` is its only global. This
  * module is the one place they meet: a pure merge that never reorders rows, never forgets a tag,
  * and never lets a state slide backwards, plus the status the rest of the product derives from
  * it. Pure, so every rule is a test.
  */
 
-export type TagState = "installed" | "held-back" | "running" | "sending" | "opted-out" | "disabled" | "failed";
+export type TagState = "installed" | "held-back" | "running" | "sending" | "opted-out";
 
 /**
- * Where a tag's configuration was read from, lowest rank first: the script on the page, the tag's
- * announcement of itself, the tag's own record event — the one source that carries every
- * parameter the tag runs with, after any overrides on the page.
+ * Where a tag's configuration was read from, lowest rank first: the script on the page, then the
+ * tag's own record event — the one source that carries every parameter the tag runs with, after
+ * any overrides on the page.
  */
-export type ConfigSource = "none" | "script" | "announcement" | "record";
+export type ConfigSource = "none" | "script" | "record";
 
 export interface TagConfiguration {
   /**
@@ -40,9 +41,6 @@ export interface TagRecord {
   environment: string;
   version: string;
   event: string;
-  /** Whether the tag itself said so, rather than the page or the wire. */
-  announced: boolean;
-  error?: string;
   firstSeenAt: number;
   /** The host the tag sends its events to; "" until a source says. */
   collector: string;
@@ -102,26 +100,9 @@ export interface TabTags {
   tags: TagRecord[];
 }
 
-/** What a tag announces about itself; the shape tracker-core's `announce` dispatches. */
-export interface AnnouncedTag {
-  appId: string;
-  environment?: string;
-  version?: string;
-  event?: string;
-  state?: string;
-  error?: string;
-  /** As the tag wrote it: `//host`, a URL, or the bare host. */
-  collector?: string;
-  /** False only when the tag is switched off, on its URL or in `window.overrides`. */
-  enable?: boolean;
-  /** The script's URL, when the tag could read its own. */
-  src?: string;
-}
-
 export type Evidence =
   /** A new document in the tab, or a bridge attached to one. */
   | { kind: "document" }
-  | { kind: "announced"; tag: AnnouncedTag }
   /** The page's Snowplow queue named these trackers. */
   | { kind: "running"; appIds: string[] }
   /** The tag scripts read out of the page. */
@@ -136,22 +117,12 @@ const RANK: Record<TagState, number> = {
   installed: 0,
   "held-back": 0,
   "opted-out": 1,
-  disabled: 1,
-  failed: 1,
   running: 2,
   sending: 3,
 };
 
-const ANNOUNCED_STATES: Record<string, TagState> = {
-  installed: "installed",
-  running: "running",
-  "opted-out": "opted-out",
-  disabled: "disabled",
-  failed: "failed",
-};
-
 /** A source higher up wins key by key over one below it; an equal or lower one fills the gaps. */
-const CONFIG_RANK: Record<ConfigSource, number> = { none: 0, script: 1, announcement: 2, record: 3 };
+const CONFIG_RANK: Record<ConfigSource, number> = { none: 0, script: 1, record: 2 };
 
 const NO_CONFIG: TagConfiguration = { params: {}, src: "", element: "", source: "none" };
 
@@ -190,7 +161,6 @@ const fresh = (appId: string, now: number): TagRecord => ({
   environment: "",
   version: "",
   event: "",
-  announced: false,
   firstSeenAt: now,
   ...DEFAULTS,
 });
@@ -275,32 +245,6 @@ const informed = (record: TagRecord, said: Said): TagRecord => {
   return sameRecord(record, next) ? record : next;
 };
 
-/** The URL's parameters, with `enable` as the tag settled it — `window.overrides` can switch off a tag its URL does not. */
-const announcedParams = (tag: AnnouncedTag): Record<string, string> => ({
-  ...tagParams(text(tag.src)),
-  ...(tag.enable === undefined ? {} : { enable: String(tag.enable) }),
-});
-
-const saidByAnnouncement = (tag: AnnouncedTag): Said => ({
-  environment: text(tag.environment),
-  version: text(tag.version),
-  event: text(tag.event),
-  collector: collectorHost(text(tag.collector)),
-  config: { params: announcedParams(tag), src: text(tag.src), element: "", source: "announcement" },
-});
-
-const stateOf = (tag: AnnouncedTag): TagState => ANNOUNCED_STATES[tag.state ?? ""] ?? "installed";
-
-const errorOf = (tag: AnnouncedTag): Pick<TagRecord, "error"> => (tag.error === undefined ? {} : { error: tag.error });
-
-const fromAnnouncement = (record: TagRecord, tag: AnnouncedTag): TagRecord => {
-  const next = { ...informed(raise(record, stateOf(tag)), saidByAnnouncement(tag)), ...errorOf(tag), announced: true };
-  return sameRecord(record, next) ? record : next;
-};
-
-const announced = (tags: TagRecord[], tag: AnnouncedTag, now: number): TagRecord[] =>
-  upsert(tags, tag.appId, now, (record) => fromAnnouncement(record, tag));
-
 const raised = (tags: TagRecord[], appIds: string[], state: TagState, now: number): TagRecord[] =>
   appIds.reduce((acc, appId) => upsert(acc, appId, now, (record) => raise(record, state)), tags);
 
@@ -344,14 +288,12 @@ const heard = (tags: TagRecord[], beacon: Beacon, now: number): TagRecord[] => {
   );
 };
 
-/** A browser that opted out stops every tag that has not said otherwise for itself. */
+/** A browser that opted out stops every tag that has not been seen running. */
 const withFacts = (tab: TabTags, facts: PageFacts): TabTags => ({
   ...tab,
   facts,
   tags: facts.optedOut
-    ? tab.tags.map((record) =>
-        !record.announced && RANK[record.state] === 0 ? { ...record, state: "opted-out" } : record,
-      )
+    ? tab.tags.map((record) => (RANK[record.state] === 0 ? { ...record, state: "opted-out" } : record))
     : tab.tags,
 });
 
@@ -359,8 +301,6 @@ const apply = (tab: TabTags, evidence: Evidence, now: number): TabTags => {
   switch (evidence.kind) {
     case "document":
       return { ...tab, settled: false, facts: null };
-    case "announced":
-      return { ...tab, tags: announced(tab.tags, evidence.tag, now) };
     case "running":
       return { ...tab, tags: raised(tab.tags, evidence.appIds, "running", now) };
     case "scripts":
@@ -407,12 +347,9 @@ const startWarnings = (tab: TabTags, optedOut: boolean): string[] => {
   return [];
 };
 
+/** A tag switched off on its URL: the script says so even though the tag itself never runs to say anything. */
 const tagWarnings = (tags: TagRecord[]): string[] =>
-  tags.flatMap((tag) => {
-    if (tag.state === "disabled") return ["This tag is disabled (enable=false)."];
-    if (tag.state === "failed") return [`The tag on this page failed to start: ${tag.error ?? "unknown error"}.`];
-    return [];
-  });
+  tags.flatMap((tag) => (tag.enabled ? [] : ["This tag is disabled (enable=false)."]));
 
 const warningsFor = (tab: TabTags, optedOut: boolean): string[] => {
   if (tab.tags.length === 0) {

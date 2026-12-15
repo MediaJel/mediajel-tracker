@@ -248,7 +248,6 @@ export const recordAsTag = (record: RecordedTag): TagRecord => ({
   environment: record.environment,
   version: record.version,
   event: record.event,
-  announced: false,
   firstSeenAt: 0,
   collector: record.collector,
   enabled: record.config.params.enable !== "false",

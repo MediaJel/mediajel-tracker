@@ -84,7 +84,6 @@ describe("partner signals with their tags", () => {
       environment: "",
       version: "",
       event: "",
-      announced: false,
       firstSeenAt: 0,
       collector: "",
       enabled: true,

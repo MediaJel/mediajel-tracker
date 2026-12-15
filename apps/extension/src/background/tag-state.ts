@@ -6,8 +6,8 @@ import { Evidence, TabTags, merge, nothingKnown } from "@mediajel/assistant-core
  * The one owner of what is known about each tab's tags.
  *
  * Every source — the page's Snowplow queue, the scripts read out of the page, beacons on the wire,
- * the tag announcing itself — reports here, and the panel reads from here, so no source's timing
- * decides what the operator sees. Kept in session storage rather than in memory: the service
+ * the page's facts — reports here, and the panel reads from here, so no source's timing decides
+ * what the operator sees. Kept in session storage rather than in memory: the service
  * worker is stopped after thirty seconds of quiet, and a tag heard a minute before the panel opened
  * must not have been forgotten.
  */

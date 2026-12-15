@@ -38,7 +38,7 @@ export const Failure = ({ activity }: { activity: TagActivityState }): ReactNode
 const QUIET: Partial<Record<TagActivityState["phase"], string>> = {
   listening: "Listening for this page’s tags…",
   "no-tags":
-    "No MediaJel tag has announced itself or sent events from this page. Still listening: a tag that loads later, or one a page-speed plugin releases when you interact with the page, appears here on its own.",
+    "No MediaJel tag has shown up on this page or sent events from it. Still listening: a tag that loads later, or one a page-speed plugin releases when you interact with the page, appears here on its own.",
   "not-configured": "Tag activity isn’t set up on the assistant service yet.",
 };
 

@@ -32,7 +32,6 @@ export interface ConfigurationView {
 
 const SOURCES: Record<ConfigSource, string> = {
   record: "From the tag’s own record event, after any overrides on the page.",
-  announcement: "From the tag’s announcement.",
   script: "From the script on the page.",
   none: "",
 };

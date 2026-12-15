@@ -35,10 +35,6 @@ against.
   the `payload_data` batch that named it. `old.html` also carries a segment for every partner
   (`s1`, `s2.pv`, `s2.tr`, `s3.pv`, `s3.tr`), so the tag fires the partners' page-view pixels; the
   ledger must hold one row per partner (see "What the ledger assertions check").
-- `announcing.spec.ts` — `new.html` carries this repo's tag build, which announces itself: the
-  record says `installed` from the tag's own word before anything is sent, then `running`, then
-  `sending` with the collector holding the batch, every row `announced: true`; under GPC it says
-  `opted-out` and the collector hears nothing.
 - `terrabis.spec.ts` — a real client site whose tag arrives late through Google Tag Manager. It
   checks detection, that the ledger holds what the tag did as it booted, that the record outlives a
   stopped service worker, what a `chrome.runtime.reload()` does to it, and (signed in) the panel's
@@ -74,11 +70,6 @@ mapped: it is MediaJel's own, and the fetch is what the custom-tag rows are read
 
 `vendor-tag.mjs` fetches `https://tags.cnna.io/index.js` and every hashed chunk it names into
 `e2e/fixtures/vendor/` (gitignored) on the first run. Delete that directory to refresh the copy.
-
-`build-announcing-tag.mjs` builds this repo's own tag — the one that announces itself — from
-`apps/tracker` with `MJ_PRODUCTION_COLLECTOR_URL` and `MJ_STAGING_COLLECTOR_URL` pointed at the stub's host and port, into
-`e2e/fixtures/announcing/` (gitignored), once; `new.html` loads it from 127.0.0.1:3002. Delete
-that directory to rebuild after a tag change.
 
 ## The visual matrix
 

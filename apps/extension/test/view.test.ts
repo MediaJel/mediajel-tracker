@@ -40,7 +40,6 @@ describe("a job view from an older background", () => {
       environment: "weave",
       version: "2",
       event: "",
-      announced: false,
       firstSeenAt: 1,
     } as unknown as TagRecord;
     const status = { tagPresent: true, tags: [old], warnings: [] } as never;

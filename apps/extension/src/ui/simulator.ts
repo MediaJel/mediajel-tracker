@@ -26,7 +26,6 @@ const tagOf = ({ url, appId, params }: TagUrl): TagRecord => ({
   environment: params.environment ?? "",
   version: params.version || "1",
   event: params.event ?? "",
-  announced: false,
   firstSeenAt: 0,
   collector: "",
   enabled: params.enable !== "false",

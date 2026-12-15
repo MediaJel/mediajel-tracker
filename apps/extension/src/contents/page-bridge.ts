@@ -7,7 +7,6 @@ import { askRunningTags } from "@mediajel/assistant-core/trackers";
 import { runGenerated } from "@mediajel/assistant-core/verify/runner";
 import isUsPrivacyOptOut from "@mediajel/tracker-core/utils/privacy-opt-out";
 
-import { listenForAnnouncements } from "~/bridge/announcements";
 import { claimBridge } from "~/bridge/claim";
 import { BridgeDown, BridgeUp, WIRE_VERSION, unwrap, wrap } from "~/bridge/protocol";
 import { installSimulatedTag, serveEdits } from "~/bridge/simulate";
@@ -212,10 +211,6 @@ const onCommand = (event: MessageEvent): void => {
   }
 };
 
-// The tag's own word about itself, whenever it has one: every announcement from here on, and
-// whatever was on record before this bridge arrived.
-const stopListeningForAnnouncements = listenForAnnouncements(window, (tag) => send({ type: "tag-announced", tag }));
-
 // The third-party tags the page registers with the tag, and each one the tag fires. Started only
 // after the claim below: a copy being stood down gives `window.registerThirdPartyTags` back to the
 // tag first, so this copy takes it from the tag and never from the old copy's wrapper.
@@ -227,7 +222,6 @@ claimBridge(window, WIRE_VERSION, () => {
   standingDown = true;
   window.removeEventListener("message", onCommand);
   window.removeEventListener("load", settle);
-  stopListeningForAnnouncements();
   stopWatchingQueue();
   stopWatchingThirdParty();
   stopServingEdits();

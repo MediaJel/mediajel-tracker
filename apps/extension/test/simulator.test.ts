@@ -15,7 +15,6 @@ const tag = (appId: string, state: TagRecord["state"]): TagRecord => ({
   environment: "",
   version: "2",
   event: "",
-  announced: false,
   firstSeenAt: 0,
   collector: "",
   enabled: true,

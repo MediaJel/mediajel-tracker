@@ -71,7 +71,6 @@ const STATUS: TrackerStatus = {
       environment: "production",
       version: "2",
       event: "",
-      announced: false,
       firstSeenAt: 0,
       collector: "",
       enabled: true,

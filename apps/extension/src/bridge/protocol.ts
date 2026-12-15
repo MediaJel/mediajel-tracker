@@ -1,5 +1,5 @@
 import type { PageSimulation } from "@mediajel/assistant-core/simulation";
-import type { AnnouncedTag, PageFacts } from "@mediajel/assistant-core/tags";
+import type { PageFacts } from "@mediajel/assistant-core/tags";
 import type { TimelineEvent, VerifyCapture, WidgetPage } from "@mediajel/assistant-core/types";
 import type {
   Outcome,
@@ -48,8 +48,11 @@ const ENVELOPE = "__mj" as const;
  *
  * Version 5: the one-shot `inject-tag` becomes `simulate` — the site's simulated tag, armed again on
  * every page — and the bridge reports what became of it.
+ *
+ * Version 6: `tag-announced` is gone. The tag puts nothing on the page about itself beyond
+ * `window.tracker`, so there is no announcement for the bridge to relay.
  */
-export const WIRE_VERSION = 5;
+export const WIRE_VERSION = 6;
 
 /** A third-party tag the tag fired, as the bridge saw the element it appended. */
 export interface ThirdPartyFired {
@@ -67,8 +70,6 @@ export type BridgeUp =
   | { type: "page"; page: WidgetPage }
   /** The app IDs the page's Snowplow queue named — every MediaJel tag that has run. */
   | { type: "tags-running"; appIds: string[] }
-  /** A tag announced itself (the tag of tracker-core's `announce`). */
-  | { type: "tag-announced"; tag: AnnouncedTag }
   | { type: "page-facts"; facts: PageFacts }
   /** The page has had its moment to load a tag. */
   | { type: "settled" }

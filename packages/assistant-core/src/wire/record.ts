@@ -9,8 +9,8 @@ import type { SelfDescribing } from "@mediajel/assistant-core/wire/types";
  * Every MediaJel tag sends one `record` event as it boots, carrying the whole context it runs
  * with: every parameter of its URL, the defaults it filled in, whatever `window.overrides` on
  * the page changed, the collector it was built for, and the markup of its own script element.
- * It is the one complete source that works on the production tag of today, which announces
- * nothing.
+ * It is the one complete source: the tag puts nothing on the page about itself beyond
+ * `window.tracker`.
  */
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

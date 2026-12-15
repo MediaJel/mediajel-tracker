@@ -81,7 +81,7 @@ describe("merging evidence", () => {
       { kind: "scripts", tags: [script("acme")] },
       { kind: "scripts", tags: [{ ...script("acme"), environment: "other", version: "1" }] },
     );
-    expect(tab.tags[0]).toMatchObject({ environment: "weave", version: "2", announced: false });
+    expect(tab.tags[0]).toMatchObject({ environment: "weave", version: "2" });
   });
 
   test("a held-back script becomes installed once a re-read finds it released — and not the other way once it has run", () => {
@@ -95,34 +95,10 @@ describe("merging evidence", () => {
     expect(running.tags[0].state).toBe("running");
   });
 
-  test("what the tag announces about itself wins over what its script said", () => {
-    const tab = after(
-      { kind: "scripts", tags: [script("acme")] },
-      {
-        kind: "announced",
-        tag: { appId: "acme", environment: "jane", version: "2", event: "transaction", state: "running" },
-      },
-    );
-    expect(tab.tags[0]).toMatchObject({ state: "running", environment: "jane", event: "transaction", announced: true });
-  });
-
-  test("an announcement in a state this build does not know counts as installed", () => {
-    const tab = after({ kind: "announced", tag: { appId: "acme", state: "warming-up" } });
-    expect(tab.tags[0].state).toBe("installed");
-  });
-
-  test("a failed tag keeps its reason; a lower-ranked announcement changes nothing", () => {
-    const tab = after(
-      { kind: "announced", tag: { appId: "acme", state: "failed", error: "appId is required" } },
-      { kind: "announced", tag: { appId: "acme", state: "installed" } },
-    );
-    expect(tab.tags[0]).toMatchObject({ state: "failed", error: "appId is required" });
-  });
-
-  test("a browser that opted out marks every tag that has not spoken for itself", () => {
+  test("a browser that opted out marks every tag that has not been seen running", () => {
     const tab = after(
       { kind: "scripts", tags: [script("quiet")] },
-      { kind: "announced", tag: { appId: "loud", state: "running" } },
+      { kind: "running", appIds: ["loud"] },
       { kind: "facts", facts: { trackTransPresent: false, optedOut: true } },
     );
     expect(tab.tags.map((tag) => tag.state)).toEqual(["opted-out", "running"]);
@@ -150,9 +126,9 @@ describe("merging evidence", () => {
     expect(merge(tab, SITE, { kind: "beacon", appIds: ["acme"] }, NOW)).toBeNull();
     expect(merge(tab, SITE, { kind: "document" }, NOW)).toBeNull();
 
-    const announcement: Evidence = { kind: "announced", tag: { appId: "acme", state: "running", environment: "jane" } };
-    const told = after(announcement, { kind: "scripts", tags: [script("acme")] });
-    expect(merge(told, SITE, announcement, NOW)).toBeNull();
+    const record: Evidence = { kind: "beacon", appIds: ["acme"], records: [recorded("acme", { s1: "x" })] };
+    const told = after(record, { kind: "scripts", tags: [script("acme")] });
+    expect(merge(told, SITE, record, NOW)).toBeNull();
     expect(merge(told, SITE, { kind: "scripts", tags: [script("acme")] }, NOW)).toBeNull();
   });
 });
@@ -168,19 +144,9 @@ describe("what the wire and the tag's own record event say", () => {
     expect(merge(heard, SITE, again, NOW + 30_000)).toBeNull();
   });
 
-  test("the record event outranks the announcement, which outranks the script — key by key, gaps filled from below", () => {
+  test("the record event outranks the script — key by key, gaps filled from below", () => {
     const tab = after(
       { kind: "scripts", tags: [script("acme", false, { s1: "from-script", logs: "false" })] },
-      {
-        kind: "announced",
-        tag: {
-          appId: "acme",
-          state: "running",
-          environment: "jane",
-          collector: "//collector-b.dmp.cnna.io",
-          src: "https://tags.cnna.io/?appId=acme&s1=from-announcement&environment=jane",
-        },
-      },
       { kind: "beacon", appIds: ["acme"], records: [recorded("acme", { s1: "from-record", "s3.pv": "00000" })] },
     );
     const [tag] = tab.tags;
@@ -191,46 +157,27 @@ describe("what the wire and the tag's own record event say", () => {
       enabled: true,
       config: {
         params: { s1: "from-record", "s3.pv": "00000", logs: "false" },
-        src: "https://tags.cnna.io/?appId=acme&s1=from-announcement&environment=jane",
+        src: "https://tags.cnna.io/?appId=acme&environment=weave&version=2",
         element: `<script src="https://tags.cnna.io/?appId=acme"></script>`,
         source: "record",
       },
     });
 
-    // Sources below the record fill gaps only, and change nothing when there are none to fill.
+    // A source below the record fills gaps only, and changes nothing when there are none to fill.
     expect(merge(tab, SITE, { kind: "scripts", tags: [script("acme", false, { s1: "read-again" })] }, NOW)).toBeNull();
-    expect(
-      merge(tab, SITE, { kind: "announced", tag: { appId: "acme", state: "running", environment: "late" } }, NOW)
-        ?.tags[0].environment,
-    ).toBeUndefined();
   });
 
-  test("a script is the first word on a tag's configuration, and an announcement is the next", () => {
+  test("a script is the first word on a tag's configuration", () => {
     const fromScript = after({ kind: "scripts", tags: [script("acme", false, { s1: "from-script" })] });
     expect(fromScript.tags[0].config).toMatchObject({ params: { s1: "from-script" }, source: "script" });
     expect(fromScript.tags[0].config?.src).toBe("https://tags.cnna.io/?appId=acme&environment=weave&version=2");
-
-    const announced = merge(
-      fromScript,
-      SITE,
-      { kind: "announced", tag: { appId: "acme", state: "running", src: "https://tags.cnna.io/?appId=acme&s1=told" } },
-      NOW,
-    )!;
-    expect(announced.tags[0].config).toMatchObject({ params: { s1: "told" }, source: "announcement" });
-    expect(announced.tags[0].config?.src).toBe("https://tags.cnna.io/?appId=acme&s1=told");
   });
 
   test("enable=false disables the tag, from whichever source says so last by rank", () => {
     expect(after({ kind: "scripts", tags: [script("acme", false, { enable: "false" })] }).tags[0].enabled).toBe(false);
-    expect(
-      after({ kind: "announced", tag: { appId: "acme", state: "disabled", enable: false } }).tags[0],
-    ).toMatchObject({
-      state: "disabled",
-      enabled: false,
-    });
     const overridden = after(
       { kind: "scripts", tags: [script("acme", false, { enable: "false" })] },
-      { kind: "announced", tag: { appId: "acme", state: "running", enable: true } },
+      { kind: "beacon", appIds: ["acme"], records: [recorded("acme", { enable: "true" })] },
     );
     expect(overridden.tags[0].enabled).toBe(true);
     expect(after({ kind: "beacon", appIds: ["acme"] }).tags[0].enabled).toBe(true);
@@ -247,7 +194,6 @@ describe("what the wire and the tag's own record event say", () => {
       environment: "weave",
       version: "2",
       event: "",
-      announced: false,
       firstSeenAt: 1,
     } as TagRecord;
     expect(withDefaults(old)).toEqual({ ...old, collector: "", enabled: true, config: null });
@@ -275,7 +221,7 @@ describe("the status derived for the Record step", () => {
     expect(warning).toContain("No MediaJel tag has spoken up");
   });
 
-  test("a held-back tag, an installed one that has not started, an opted-out browser, a disabled or failed tag", () => {
+  test("a held-back tag, an installed one that has not started, an opted-out browser, a disabled tag", () => {
     expect(trackerStatus(after({ kind: "scripts", tags: [script("acme", true)] })).warnings.join(" ")).toContain(
       "held back by a page-speed plugin",
     );
@@ -291,17 +237,15 @@ describe("the status derived for the Record step", () => {
       ).optedOut,
     ).toBe(true);
     expect(
-      trackerStatus(after({ kind: "announced", tag: { appId: "acme", state: "disabled" } })).warnings.join(" "),
+      trackerStatus(after({ kind: "scripts", tags: [script("acme", false, { enable: "false" })] })).warnings.join(" "),
     ).toContain("disabled (enable=false)");
-    expect(
-      trackerStatus(after({ kind: "announced", tag: { appId: "acme", state: "failed", error: "boom" } })).warnings.join(
-        " ",
-      ),
-    ).toContain("failed to start: boom");
   });
 
   test("an impression or sign-up tag warns that trackTrans is a no-op", () => {
-    const tab = after({ kind: "announced", tag: { appId: "acme", state: "running", event: "impression" } });
+    const tab = after(
+      { kind: "scripts", tags: [{ ...script("acme"), event: "impression" }] },
+      { kind: "running", appIds: ["acme"] },
+    );
     expect(trackerStatus(tab).warnings.join(" ")).toContain("event=impression");
   });
 
@@ -315,8 +259,7 @@ describe("the status derived for the Record step", () => {
         { kind: "facts", facts: { trackTransPresent: false, optedOut: true } },
         { kind: "scripts", tags: [script("a")] },
       ),
-      after({ kind: "announced", tag: { appId: "a", state: "disabled" } }),
-      after({ kind: "announced", tag: { appId: "a", state: "failed", error: "x" } }),
+      after({ kind: "scripts", tags: [script("a", false, { enable: "false" })] }),
     ];
     for (const tab of tabs) expect(trackerStatus(tab).warnings.join(" ")).not.toMatch(/reload/i);
   });

@@ -86,9 +86,11 @@ panel is bound to; a new site opens on Overview.
 Under every app ID, in Overview and Analytics, "Tag configuration" opens into the tag's whole
 setup: every parameter it runs with, grouped and labelled, from the highest-ranked source that has
 spoken — the tag's own `record` event on the wire (which carries the merged context, including the
-`s3.pv`/`s3.tr` defaults of `00000` the tag synthesises without `window.overrides`), else its
-announcement, else the script on the page. What the assistant service is sent for a generation is
-projected to the older shape first, so the widening of the tag record never enlarges what leaves.
+`s3.pv`/`s3.tr` defaults of `00000` the tag synthesises without `window.overrides`), else the
+script on the page. The tag itself adds nothing to the page for the extension: `window.tracker` is
+its only global, and everything above is read from what the tag already does. What the assistant
+service is sent for a generation is projected to the older shape first, so the widening of the tag
+record never enlarges what leaves.
 
 ## Signing in
 
