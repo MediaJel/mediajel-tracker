@@ -104,15 +104,14 @@ and attributes the deploy commit to whoever it says signed in.
 ## Build configuration
 
 Only `PLASMO_PUBLIC_*` names reach extension code. Copy `.env.example` to `.env.development` for
-`plasmo dev`, or `.env.production` for a build. CI writes the latter itself, from the same names:
-CircleCI's `build-extension` job from its STAGING context, and the GitHub Actions workflow
-(`.github/workflows/extension.yml`) from the repository's Actions variables. Both read
-`FRICTIONLESS_CUSTOMTAG_URL`, the tag build's own name for it, into
+`plasmo dev`, or `.env.production` for a build. CI writes the latter itself: the GitHub Actions
+workflow (`.github/workflows/extension.yml`) takes the same names from the repository's Actions
+variables, and reads `FRICTIONLESS_CUSTOMTAG_URL`, the tag build's own name for it, into
 `PLASMO_PUBLIC_FRICTIONLESS_CUSTOMTAG_URL`.
 
 | Name | What it is |
 |---|---|
-| `PLASMO_PUBLIC_WIDGET_API_URL` | the assistant service's Function URL (`yarn sls info --stage <stage>` in mediajel-serverless) |
+| `PLASMO_PUBLIC_WIDGET_API_URL` | the assistant service: external-service's `/api/assistant`, with no trailing slash (the staging and production URLs are in `.env.example`) |
 | `PLASMO_PUBLIC_COGNITO_USER_POOL_ID`, `..._CLIENT_ID`, `..._REGION` | the pool to sign into — public identifiers, and the app client has no secret, which is what lets a browser authenticate directly |
 | `PLASMO_PUBLIC_FRICTIONLESS_CUSTOMTAG_URL` | where a deployed tag is served from, so the receipt can name its URL |
 | `PLASMO_PUBLIC_TAG_URL`, `PLASMO_PUBLIC_TAG_ORIGIN` | the tag URL the simulator starts from, and the build's own tag host, which it accepts beside `*.cnna.io` |
@@ -123,13 +122,12 @@ which Chrome refuses to load. CI fails the build on that rather than shipping it
 
 ### Getting a build
 
-Every push that changes the extension, or a package it builds from, builds it on GitHub. Open
-Actions → **Extension** → the run, and download the artifact
+Every push that changes the extension, or a package it builds from, type checks, lints, tests and
+builds it on GitHub. Open Actions → **Extension** → the run, and download the artifact
 `mediajel-integrations-assistant-<version>-<commit>.zip` (kept 90 days). Unzip it, then load the
 folder at `chrome://extensions` with Developer mode on (**Load unpacked**). The run's summary lists
 the variables the build had, by name, and the service URL it talks to. With none set, that is
-`http://localhost:3011/api/assistant`, and the build cannot sign in. CircleCI's `build-extension`
-job keeps a zip too, built from its own context.
+`http://localhost:3011/api/assistant`, and the build cannot sign in.
 
 ## Local development
 
@@ -143,9 +141,9 @@ bun run dev                             # then load dist/chrome-mv3-dev at chrom
 **Node 22, not newer.** Plasmo's watcher rides `@parcel/watcher`'s FSEvents backend, which on Node
 23+ throws an uncaught `Events were dropped by the FSEvents client` and takes `plasmo dev` down
 with it — the build succeeds, then the process exits and the panel silently stops rebuilding. 22
-is also what CircleCI builds against. The pin lives in `.nvmrc` and **not** in an `engines` field:
-Parcel derives its build targets from `engines`, so `engines.node` here makes it treat the
-extension as a Node package and module resolution collapses.
+is also what the GitHub workflow builds with. The pin lives in `.nvmrc` and **not** in an
+`engines` field: Parcel derives its build targets from `engines`, so `engines.node` here makes it
+treat the extension as a Node package and module resolution collapses.
 
 Run the assistant service beside it with `yarn dev:widget-api` in `../../../mediajel-serverless`.
 It needs `OPENAI_API_KEY` and, to deploy, `GITHUB_TOKEN` in that repo's `.env.staging`.

@@ -1,4 +1,5 @@
-# Builds the Integrations Assistant Chrome extension (apps/extension, Plasmo) and publishes the
+# The Integrations Assistant Chrome extension's CI (apps/extension, Plasmo); CircleCI builds and
+# deploys only the tag. Type checks, lints and tests the extension, builds it, and publishes the
 # packaged zip as this run's artifact: Actions → this workflow → a run → Artifacts. Unzip it and
 # load the folder at chrome://extensions with Developer mode on ("Load unpacked").
 #
@@ -16,6 +17,9 @@ on:
       - "packages/assistant-core/**"
       - "packages/tracker-core/**"
       - "packages/tsconfig/**"
+      # Lint reads these two: the shared ESLint config, which runs Prettier, and Prettier's config.
+      - "packages/eslint-config/**"
+      - ".prettierrc"
       - "package.json"
       - "bun.lock"
       - "bunfig.toml"
@@ -34,7 +38,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and package
+    name: Check, test and package
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,7 +50,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # Plasmo runs on Node; .nvmrc is the version CircleCI's image uses too.
+      # Plasmo runs on Node, at the version .nvmrc pins (the extension's README says why it is 22).
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -68,9 +72,8 @@ jobs:
           PLASMO_PUBLIC_TAG_URL: ${{ vars.PLASMO_PUBLIC_TAG_URL }}
           PLASMO_PUBLIC_TAG_ORIGIN: ${{ vars.PLASMO_PUBLIC_TAG_ORIGIN }}
           CRX_PUBLIC_KEY: ${{ vars.CRX_PUBLIC_KEY }}
-        # The same defaults as CircleCI's build-extension job: unset, the service URL is a local
-        # one (where an engineer testing a branch zip runs it anyway). The deployed assistant is
-        # external-service —
+        # Unset, the service URL is a local one (where an engineer testing a branch zip runs it
+        # anyway). The deployed assistant is external-service —
         #   staging     https://external-service.dmp.mediajel.ninja/api/assistant
         #   production  https://external-service.dmp.cnna.io/api/assistant
         run: |
@@ -99,6 +102,27 @@ jobs:
             [ -n "${!name}" ] || echo "::warning title=Extension configuration::$name is not set, so this zip cannot sign in (no generate, deploy or activity)."
           done
           [ -n "$CRX_PUBLIC_KEY" ] || echo "::warning title=Extension configuration::CRX_PUBLIC_KEY is not set, so the extension id changes on every reinstall, which orphans saved jobs."
+
+      - name: Type check and lint
+        run: bun x turbo run check lint --filter=@mediajel/extension
+
+      # Bun 1.3 can stall between printing a test file's name and running its first test when the
+      # machine's CPUs are busy (oven-sh/bun#31653): nothing fails and nothing prints, so the job
+      # would sit there until its timeout. The suite finishes in seconds, so an attempt still going
+      # after two minutes is that stall rather than a slow test: it is stopped and run again, up to
+      # four times. A failing test fails the step on the first attempt; only a stall is retried.
+      - name: Test
+        working-directory: apps/extension
+        run: |
+          for attempt in 1 2 3 4; do
+            code=0
+            timeout --kill-after=10s 2m bun run test || code=$?
+            case "$code" in
+              124|137) echo "::warning title=bun test stalled::Attempt $attempt of 4 stalled and was stopped (oven-sh/bun#31653)." ;;
+              *) exit "$code" ;;
+            esac
+          done
+          exit 1
 
       - name: Build and package
         run: bun x turbo run build --filter=@mediajel/extension
