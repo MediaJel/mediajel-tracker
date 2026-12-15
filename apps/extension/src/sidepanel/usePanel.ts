@@ -4,13 +4,14 @@ import { WidgetSession } from "@mediajel/assistant-core/types";
 import { SiteSimulation } from "@mediajel/assistant-core/simulation";
 
 import type { AuthChallenge, Identity } from "~/auth/cognito";
-import { apiUrl } from "~/service/client";
+import { serviceUrlIn } from "~/lib/connection";
 import { JobSummary } from "~/store/jobs";
 import { Settings } from "~/store/settings";
 import { AppFlowState, AppHandlers, TagAccessState } from "~/ui/contract";
 import { View } from "~/ui/views";
 
 import { useAuth } from "./useAuth";
+import { ConnectionPanel, useConnection } from "./useConnection";
 import { useDeploy } from "./useDeploy";
 import { Pending, useFlow } from "./useFlow";
 import { useHandlers } from "./useHandlers";
@@ -84,6 +85,8 @@ export interface PanelState {
   onBackToJob(): void;
   signIn(username: string, password: string): void;
   answerChallenge(kind: AuthChallenge["kind"], answer: string): void;
+  /** Where this browser connects: the service it calls and the pool it signs in with. */
+  connection: ConnectionPanel;
 }
 
 /** What Generate and Deploy weigh: who is signed in, what they acknowledged, whose tag this is. */
@@ -93,8 +96,9 @@ const readiness = (identity: Identity | null, settings: Settings, tagAccess: Tag
   tagRefusal: tagAccess.status === "refused" ? tagAccess.reason : "",
 });
 
-const generateBlockedBecause = (ready: AssistantReadiness): string => {
-  if (!apiUrl()) return "This build has no assistant service URL, so it cannot generate.";
+const generateBlockedBecause = (ready: AssistantReadiness, serviceUrl: string): string => {
+  if (!serviceUrl)
+    return "There is no assistant service to generate with. Choose one in Settings, under Service connection.";
   if (!ready.signedIn) return "Sign in with your MediaJel account.";
   if (!canGenerate(ready)) return "Tick the data-sharing acknowledgement in Settings.";
   return "";
@@ -104,9 +108,10 @@ export const usePanel = (): PanelState => {
   const job = useJob();
   const { setScreen, setSession, tabId, loadJob } = job;
   const settingsPanel = useSettingsPanel();
+  const connection = useConnection();
   const auth = useAuth({ tabId, loadJob });
   const flow = useFlow();
-  const tagAccess = useTagAccess(auth.identity, job.status.appId);
+  const tagAccess = useTagAccess(auth.identity, job.status.appId, connection.revision);
   const ready = readiness(auth.identity, settingsPanel.settings, tagAccess);
   const deploy = useDeploy({
     tabId,
@@ -138,6 +143,7 @@ export const usePanel = (): PanelState => {
     setVerifyRunErrors: flow.setVerifyRunErrors,
     clearDeployError: deploy.clearError,
     signedOut,
+    revision: connection.revision,
   });
   const jobsList = useJobsList({ tabId, loadJob, setScreen, closeSettings: settingsPanel.close });
 
@@ -180,7 +186,7 @@ export const usePanel = (): PanelState => {
     onRemoveSimulation: (target) => void feed.simulation.remove(target).then(settingsPanel.setSimulations),
     jobs: jobsList.jobs,
     flow: { verifyRunErrors: flow.verifyRunErrors, deploy: deploy.state },
-    generateBlocked: generateBlockedBecause(ready),
+    generateBlocked: generateBlockedBecause(ready, serviceUrlIn(connection.state)),
     expanded: workOrder.expanded,
     confirmingReset: workOrder.confirmingReset,
     settingsOpen: settingsPanel.open,
@@ -197,5 +203,6 @@ export const usePanel = (): PanelState => {
     onBackToJob: () => void jobsList.backToJob(),
     signIn: auth.signIn,
     answerChallenge: auth.answerChallenge,
+    connection,
   };
 };

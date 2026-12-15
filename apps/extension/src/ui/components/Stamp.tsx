@@ -10,13 +10,14 @@ import { cn } from "~/lib/utils";
  * sheet (and, through the token, stops doing so over the dark ground).
  */
 const stampVariants = cva(
-  "inline-block -rotate-4 rounded-sm border-2 px-1.5 py-px font-display text-2xs font-bold tracking-stamp uppercase motion-safe:animate-stamp-land",
+  "inline-block -rotate-4 rounded-sm border-2 px-1.5 py-px font-display text-2xs font-bold tracking-stamp uppercase",
   {
     variants: {
       tone: {
         identity: "border-primary text-primary",
         platform: "border-platform text-platform",
-        partner: "border-destructive text-destructive",
+        /** Partner ink was drawn for rules; its words are set in the warning ink, which reads at 4.5:1. */
+        partner: "border-destructive text-warning-text",
         /** A stamp for something set aside — paused — in soft ink, still legible, never alarming. */
         soft: "border-muted-foreground text-muted-foreground",
       },
@@ -24,21 +25,36 @@ const stampVariants = cva(
         true: "border-stamp-fill bg-stamp-fill text-on-ink",
         false: "[mix-blend-mode:var(--mj-stamp-blend)]",
       },
+      /** A stamp lands when something is sealed. One that was on the sheet all along holds still. */
+      still: {
+        true: "",
+        false: "motion-safe:animate-stamp-land",
+      },
     },
-    defaultVariants: { tone: "identity", filled: false },
+    defaultVariants: { tone: "identity", filled: false, still: false },
   },
 );
 
 const Stamp = ({
   label,
-  tone = "identity",
-  filled = false,
+  tone,
+  filled,
+  still,
+  description,
 }: {
   label: string;
   tone?: NonNullable<VariantProps<typeof stampVariants>["tone"]>;
   filled?: boolean;
+  still?: boolean;
+  /** What the stamp means when its word alone does not say it: its tooltip, and what is read aloud. */
+  description?: string;
 }): ReactNode => (
-  <span className={cn(stampVariants({ tone, filled }))} role="img" aria-label={`${label} stamp`}>
+  <span
+    className={cn(stampVariants({ tone, filled, still }))}
+    role="img"
+    aria-label={description ?? `${label} stamp`}
+    title={description}
+  >
     {label}
   </span>
 );

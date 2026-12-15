@@ -102,7 +102,7 @@ everything), and no zoom or fade on open (stamps are the single authored motion)
 | `Badge` | `pill` numbers a capture, `chip` names "replayed"; labels, never signals |
 | `Skeleton` | the sheet settling: carbon stock with a wash passing across it |
 | `Chart` (`ChartContainer`, `ChartTooltip`) | recharts with its chrome taken away, for the by-day bands |
-| `Stamp` | custom, on cva: caps, 2px rule in the role colour, −4°, the one landing animation; `filled` for DEPLOYED; `soft` (soft ink) for a PAUSED simulation |
+| `Stamp` | custom, on cva: caps, 2px rule in the role colour, −4°, the one landing animation; `filled` for DEPLOYED; `soft` (soft ink) for a PAUSED simulation; `partner` (partner rule, warning-text words) and `still` for the service stamp |
 | `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`) | index tabs: the chosen view printed on the sheet, the others on the ground, no underline |
 | `Letterhead`, `Panel`/`Stack`, `ActionBar`, `ViewTabs`, `Chevron`, `Section` pieces, `Definitions`, `DayBands` | the sheet's own vocabulary, written once |
 
@@ -176,6 +176,13 @@ send page views.", or, in warning ink, "The page's own tag started first, so thi
 record's heading, and Remove hands it back to the simulator's line. Every change reloads the tab it came from — a tag only starts at
 the top of a page — and the toolbar says `SIM` on every tab of a simulated site, so a forgotten
 simulation is never invisible; Settings lists every simulated tag in this browser with *Remove*.
+
+**Service connection** closes Settings, folded, because almost nobody opens it: its row prints the
+service in use, by name and host, so the fold hides nothing. Open, the service is one press on a
+toggle track (Production, Staging, Local, Custom), with the address it calls printed in mono under
+it; Custom writes one in, judged once the field is left. Sign-in waits one fold further down, since
+saving another pool signs you out, and says so on its button. While anything differs from the
+build, a hairline closes the section with *Use this build's settings* and what that restores.
 
 **The tally** is the Overview's second section, on the same sheet: what MediaJel recorded from every
 MediaJel tag on the page over the last 7 days — Page views, Transactions, Sign-ups, Sessions. It is
@@ -325,7 +332,11 @@ perforated edge (the `tear-bottom` utility, a conic-gradient mask), so the groun
 the desk the ticket is lying on rather than as something missing.
 
 **Stamps**: caps, 2px border in the role colour, −4°, one 240ms landing animation. This is the
-panel's single authored moment of motion.
+panel's single authored moment of motion. One stamp holds still: STAGING, LOCAL or CUSTOM, pressed
+in partner ink while this browser talks to anything but the production service or signs in through
+another pool. It was on the sheet before anything happened, so it does not land. It follows the
+letterhead's title where there is room (the work order) and sits under the letterhead where the
+title is long and the sheet narrow (sign-in, the popup), so the title is never folded for it.
 **Info disclosures** (`ⓘ`): the answer to "what does this mean?", one click away, so the surface
 stays a work order rather than becoming its own manual. A disclosure, not a hover tooltip — hover
 excludes keyboards and touch, and this is a tool people use all day. It never sits inside another

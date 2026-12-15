@@ -2,6 +2,7 @@ import { Storage } from "@plasmohq/storage";
 
 import { AuthError, AuthSession, refresh } from "~/auth/cognito";
 import { SIGNED_OUT } from "~/auth/signed-out";
+import { currentConnection } from "~/store/connection";
 import { AUTH_KEY } from "~/store/keys";
 
 /**
@@ -45,7 +46,8 @@ export const currentIdToken = async (): Promise<string> => {
   if (!session) throw new AuthError("Sign in with your MediaJel account to use the assistant.", SIGNED_OUT);
   if (session.expiresAt - Date.now() > REFRESH_MARGIN_MS) return session.idToken;
 
-  refreshing ??= refresh(session)
+  refreshing ??= currentConnection()
+    .then((connection) => refresh(connection, session))
     .then(async (next) => {
       await writeSession(next);
       return next;

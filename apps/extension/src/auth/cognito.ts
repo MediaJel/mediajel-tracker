@@ -18,7 +18,8 @@ import { AuthenticationDetails, CognitoUser, CognitoUserPool, CognitoUserSession
  * `aud === <client id>` and reads `cognito:username`, and only ID tokens carry those.
  */
 
-interface CognitoConfig {
+/** Which pool to sign in to, through which app client: this browser's connection (`store/connection`). */
+export interface CognitoConfig {
   userPoolId: string;
   clientId: string;
 }
@@ -55,20 +56,14 @@ export class AuthError extends Error {
   }
 }
 
-const config = (): CognitoConfig => {
-  const userPoolId = (process.env.PLASMO_PUBLIC_COGNITO_USER_POOL_ID ?? "").trim();
-  const clientId = (process.env.PLASMO_PUBLIC_COGNITO_CLIENT_ID ?? "").trim();
+/** Settings only ever replaces a value with another, so a missing one is the build's own. */
+const pool = ({ userPoolId, clientId }: CognitoConfig): CognitoUserPool => {
   if (!userPoolId || !clientId) {
     throw new AuthError(
       "This build has no Cognito configuration, so it cannot sign anyone in. A MediaJel engineer needs to rebuild it with PLASMO_PUBLIC_COGNITO_USER_POOL_ID and PLASMO_PUBLIC_COGNITO_CLIENT_ID.",
       "misconfigured",
     );
   }
-  return { userPoolId, clientId };
-};
-
-const pool = (): CognitoUserPool => {
-  const { userPoolId, clientId } = config();
   return new CognitoUserPool({ UserPoolId: userPoolId, ClientId: clientId });
 };
 
@@ -141,11 +136,11 @@ const sessionFrom = (session: CognitoUserSession, fallbackUsername: string): Aut
  */
 let pending: { user: CognitoUser; username: string; requiredAttributes?: string[] } | null = null;
 
-export const signIn = (username: string, password: string): Promise<SignInResult> =>
+export const signIn = (config: CognitoConfig, username: string, password: string): Promise<SignInResult> =>
   new Promise<SignInResult>((resolve, reject) => {
     let user: CognitoUser;
     try {
-      user = new CognitoUser({ Username: username, Pool: pool() });
+      user = new CognitoUser({ Username: username, Pool: pool(config) });
     } catch (err) {
       reject(err instanceof AuthError ? err : describe(err as Record<string, string>));
       return;
@@ -225,9 +220,9 @@ export const answerChallenge = (kind: AuthChallenge["kind"], answer: string): Pr
  * call when the current one is close to expiring, so nobody is ever shown a 401 that a
  * round-trip would have avoided.
  */
-export const refresh = (session: AuthSession): Promise<AuthSession> =>
+export const refresh = (config: CognitoConfig, session: AuthSession): Promise<AuthSession> =>
   new Promise<AuthSession>((resolve, reject) => {
-    const user = new CognitoUser({ Username: session.identity.username, Pool: pool() });
+    const user = new CognitoUser({ Username: session.identity.username, Pool: pool(config) });
     user.refreshSession(
       { getToken: () => session.refreshToken } as never,
       (err: Record<string, string> | null, next: CognitoUserSession) => {

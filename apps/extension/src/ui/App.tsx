@@ -10,6 +10,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 import { ReactNode } from "react";
 
 import type { Identity } from "~/auth/cognito";
+import type { ConnectionPanel } from "~/sidepanel/useConnection";
 import type { TagActivityState } from "~/sidepanel/useTagActivity";
 import type { WireEventsState } from "~/sidepanel/useWireEvents";
 import { Settings } from "~/store/settings";
@@ -71,6 +72,8 @@ interface AppProps extends SetupViewProps {
   /** Which view is showing. */
   view: View;
   onView(view: View): void;
+  /** Where this browser connects, for Settings. */
+  connection: ConnectionPanel;
 }
 
 type HeadingProps = Pick<
@@ -217,6 +220,7 @@ const Body = (props: AppProps): ReactNode => {
         onClearDedup={props.handlers.onClearDedup}
         onClearAllJobs={props.handlers.onClearAllJobs}
         onClose={props.onCloseSettings}
+        connection={props.connection}
       />
     </Stack>
   );

@@ -22,8 +22,10 @@ const answered = (appId: string, answer: TagAccess): TagAccessState => ({
  * leaves the question unanswered rather than answered "no": the panel would be inventing a
  * refusal it was never told. The deploy endpoints check again and refuse there, with the reason,
  * so nothing is let through by this being generous.
+ *
+ * `revision` moves when Settings switches the service, and the question goes to the new one.
  */
-export const useTagAccess = (identity: Identity | null, appId: string): TagAccessState => {
+export const useTagAccess = (identity: Identity | null, appId: string, revision: number): TagAccessState => {
   const [tagAccess, setTagAccess] = useState<TagAccessState>(IDLE);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export const useTagAccess = (identity: Identity | null, appId: string): TagAcces
     return () => {
       current = false;
     };
-  }, [identity, appId]);
+  }, [identity, appId, revision]);
 
   return tagAccess;
 };

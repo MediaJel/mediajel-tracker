@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 
 import type { Identity } from "~/auth/cognito";
 import type { SiteSimulation } from "@mediajel/assistant-core/simulation";
+import type { ConnectionPanel } from "~/sidepanel/useConnection";
 import { Settings, ThemeChoice } from "~/store/settings";
 import { Definitions } from "~/ui/components/Definitions";
 import { Eyebrow, Fine, SectionBody, SectionFooter } from "~/ui/components/Section";
@@ -9,13 +10,15 @@ import { Button } from "~/ui/components/ui/button";
 import { Checkbox } from "~/ui/components/ui/checkbox";
 import { FieldLegend, FieldSet } from "~/ui/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "~/ui/components/ui/toggle-group";
+import { ServiceConnection } from "~/ui/screens/ServiceConnection";
 
 /**
  * Settings — reachable from anywhere, leaves the step untouched.
  *
  * There is no credential on this screen. That is the point of the whole rebuild: the account
  * is the account you already have, the deploy token lives in the service, and what is left is
- * three genuine preferences and two things it is occasionally useful to destroy.
+ * three genuine preferences and two things it is occasionally useful to destroy. At the foot, folded,
+ * where this browser connects: which assistant service it calls and which pool it signs in with.
  */
 
 interface SettingsOverlayProps {
@@ -32,6 +35,8 @@ interface SettingsOverlayProps {
   onClearDedup(): void;
   onClearAllJobs(): void;
   onClose(): void;
+  /** Where this browser connects, and the moves that change it. */
+  connection: ConnectionPanel;
 }
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
@@ -213,6 +218,7 @@ const SettingsOverlay = (props: SettingsOverlayProps): ReactNode => (
       onClearAllJobs={props.onClearAllJobs}
       onSignOut={props.onSignOut}
     />
+    <ServiceConnection connection={props.connection} />
     <SectionFooter>
       <Button type="button" onClick={props.onClose}>
         Done

@@ -847,6 +847,17 @@
     return LEDGERS[scenario.events || "empty"];
   };
 
+  // ---- where this browser connects ---------------------------------------------------------
+
+  /** The build's own services, as the release build carries them. */
+  const BUILD_CONNECTION = {
+    serviceUrl: "https://external-service.dmp.cnna.io/api/assistant",
+    userPoolId: "us-east-1_vilv2LvwU",
+    clientId: "6g7p5mp970gbs3dsfujmg6q2c5",
+  };
+  const STAGING_SERVICE = "https://external-service.dmp.mediajel.ninja/api/assistant";
+  const OTHER_POOL = "us-east-2_Q7bNwLx4e";
+
   const SCENARIOS = {
     loading: { hang: ["auth/session", "settings/read"] },
     "sign-in": { signedIn: false },
@@ -871,6 +882,14 @@
       step: "home",
       simulations: [simulated(APP_IDS[0]), simulated("5b677990-d3a8-49eb-9d18-15d686ad6e1a", false, "unity-rd.com")],
     },
+    // Settings' Service connection opened while this browser uses staging, which the letterhead stamps.
+    "settings-connection": { step: "home", connection: { serviceUrl: STAGING_SERVICE } },
+    // An address written in and refused, with the reason under it.
+    "settings-connection-custom": { step: "home" },
+    // Sign-in through another pool: stamped Custom, its fields open, the way back offered.
+    "settings-connection-sign-in": { step: "home", connection: { userPoolId: OTHER_POOL } },
+    // Every view carries the stamp, not only Settings.
+    "overview-staging": { step: "home", connection: { serviceUrl: STAGING_SERVICE } },
     "confirm-reset": { step: "result" },
     "overview-listening": { step: "home", page: "silent" },
     "overview-no-tags": { step: "home", page: "no-tags" },
@@ -917,6 +936,9 @@
     "analytics-not-configured": { step: "home", activity: { fail: "not-configured" } },
     "popup-out": { signedIn: false },
     "popup-in": {},
+    "popup-in-staging": { connection: { serviceUrl: STAGING_SERVICE } },
+    // Signed out by a pool change: the sign-in screen names the pool and offers the build's own.
+    "sign-in-custom-pool": { signedIn: false, connection: { userPoolId: OTHER_POOL } },
   };
 
   const unknownScenario = (name) => {
@@ -932,6 +954,8 @@
     settings: { theme, acknowledgedDataSharing: true, lastInjectedTagUrl: "" },
     session: sessionAt(scenario.step || "home", scenario.session || {}),
     activityCalls: 0,
+    /** The values Settings chose over the build's; only those that differ are kept. */
+    connection: { ...scenario.connection },
   };
 
   // ---- the port, and what is pushed through it ---------------------------------------------
@@ -990,6 +1014,26 @@
     notes: (session, patch) => ({ ...session, notes: patch.notes }),
     "evidence-mode": (session, patch) => ({ ...session, evidenceMode: patch.mode }),
     code: (session, patch) => ({ ...session, generation: { ...session.generation, code: patch.code, edited: true } }),
+  };
+
+  const connectionState = () => ({
+    current: { ...BUILD_CONNECTION, ...state.connection },
+    build: BUILD_CONNECTION,
+    overrides: { ...state.connection },
+  });
+
+  /** Keeps what differs from the build, as the background does; another pool or app client signs out. */
+  const writeConnection = (patch) => {
+    const before = connectionState().current;
+    for (const [field, value] of Object.entries(patch)) {
+      if (!value || value === BUILD_CONNECTION[field]) delete state.connection[field];
+      else state.connection[field] = value;
+    }
+    const after = connectionState().current;
+    const signInChanged = before.userPoolId !== after.userPoolId || before.clientId !== after.clientId;
+    const signedOut = signInChanged && state.signedIn;
+    if (signInChanged) state.signedIn = false;
+    return { state: connectionState(), signedOut };
   };
 
   const signIn = () => {
@@ -1055,6 +1099,8 @@
     },
     "auth/check-access": () => "gpt-4.1 · signed in as j.doe",
     "settings/read": () => state.settings,
+    "connection/read": () => connectionState(),
+    "connection/write": (request) => writeConnection(request.patch),
     "settings/write": (request) => Object.assign(state.settings, request.patch),
     "job/open": () => (scenario.noSite ? null : view()),
     "job/list": () => scenario.jobs || [],

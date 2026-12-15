@@ -1,5 +1,6 @@
 import type { AuthChallenge, Identity } from "~/auth/cognito";
 import { SIGNED_OUT } from "~/auth/signed-out";
+import type { ConnectionOverrides, ConnectionState } from "~/lib/connection";
 import type { DeployOutcome, ExistingTag, OverridesPreview, TagAccess, TagActivityResponse } from "~/service/client";
 import type { JobSummary } from "~/store/jobs";
 import type { Settings } from "~/store/settings";
@@ -31,6 +32,9 @@ export type Request =
   // — settings —
   | { type: "settings/read" }
   | { type: "settings/write"; patch: Partial<Settings> }
+  // — where this browser connects —
+  | { type: "connection/read" }
+  | { type: "connection/write"; patch: ConnectionOverrides }
   // — jobs —
   | { type: "job/open"; tabId: number }
   | { type: "job/list" }
@@ -110,6 +114,12 @@ export interface AuthState {
   challenge: AuthChallenge | null;
 }
 
+/** A saved connection, and whether saving it ended the session: another pool or app client does. */
+export interface ConnectionWrite {
+  state: ConnectionState;
+  signedOut: boolean;
+}
+
 /** The result type for each request, so callers get a real type rather than `unknown`. */
 export interface ResultOf {
   "auth/session": AuthState;
@@ -119,6 +129,8 @@ export interface ResultOf {
   "auth/check-access": string;
   "settings/read": Settings;
   "settings/write": Settings;
+  "connection/read": ConnectionState;
+  "connection/write": ConnectionWrite;
   "job/open": JobView | null;
   "job/list": JobSummary[];
   "job/delete": null;
@@ -180,6 +192,11 @@ export const onSignedOut = (listener: SignedOutListener): (() => void) => {
   };
 };
 
+/** Tells every listener the session is over: a request found it out, or a change in Settings ended it. */
+export const announceSignedOut = (reason: string): void => {
+  for (const listener of signedOutListeners) listener(reason);
+};
+
 /**
  * Ask the background something. Rejects with the background's own message, so a caller can put
  * the string straight in front of the operator — every error that reaches here was written to
@@ -189,7 +206,7 @@ export const ask = async <K extends Request["type"]>(request: Extract<Request, {
   const response = (await chrome.runtime.sendMessage(request)) as Response<ResultOf[K]> | undefined;
   if (!response) throw new Error("The assistant's background service did not answer. Try again.");
   if (!response.ok) {
-    if (response.code === SIGNED_OUT) for (const listener of signedOutListeners) listener(response.error);
+    if (response.code === SIGNED_OUT) announceSignedOut(response.error);
     throw Object.assign(new Error(response.error), { code: response.code });
   }
   // Every request the background knows answers with a value or null, and Chrome's messaging drops

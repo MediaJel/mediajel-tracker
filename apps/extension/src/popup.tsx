@@ -3,8 +3,11 @@ import { ReactNode, useEffect, useState } from "react";
 import { ask } from "~/bridge/api";
 import type { AuthChallenge, Identity } from "~/auth/cognito";
 import { DEFAULT_SETTINGS, Settings } from "~/store/settings";
+import { customSignInOf } from "~/lib/connection";
+import { ConnectionPanel, useConnection } from "~/sidepanel/useConnection";
 import SignIn from "~/ui/SignIn";
 import { useTheme } from "~/ui/useTheme";
+import { ServiceMarkProvider } from "~/ui/serviceMark";
 
 import "~/ui/globals.built.css";
 import { Button } from "~/ui/components/ui/button";
@@ -24,7 +27,7 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 /** The popup's one surface: the sheet, 320px wide, padded like a plain panel. */
 const POPUP = "flex w-80 flex-col gap-3 bg-sheet p-5";
 
-export const Popup = (): ReactNode => {
+const PopupSheet = ({ connection }: { connection: ConnectionPanel }): ReactNode => {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,6 +84,8 @@ export const Popup = (): ReactNode => {
           challenge={challenge}
           busy={busy}
           error={error}
+          customSignIn={customSignInOf(connection.state)}
+          onUseBuildSignIn={() => void connection.resetSignIn()}
           onSignIn={(username, password) => attempt(() => ask({ type: "auth/sign-in", username, password }))}
           onAnswer={(kind, answer) => attempt(() => ask({ type: "auth/answer", kind, answer }))}
         />
@@ -102,6 +107,16 @@ export const Popup = (): ReactNode => {
       </Button>
       <Fine>It opens beside the page you are on. Whatever you record, generate and deploy belongs to that site.</Fine>
     </div>
+  );
+};
+
+/** The popup, under the same service stamp as every other surface. */
+export const Popup = (): ReactNode => {
+  const connection = useConnection();
+  return (
+    <ServiceMarkProvider state={connection.state}>
+      <PopupSheet connection={connection} />
+    </ServiceMarkProvider>
   );
 };
 

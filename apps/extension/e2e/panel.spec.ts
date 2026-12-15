@@ -126,6 +126,28 @@ const openForeign = async (page: Page): Promise<void> => {
   await page.locator("button", { hasText: "Other trackers on this page" }).first().click();
 };
 
+/**
+ * Settings with Service connection opened, and whatever else the picture needs done inside it,
+ * scrolled to the foot where the section is. The pointer is moved off, so nothing shows a hover.
+ */
+const openConnection =
+  (then?: (page: Page) => Promise<void>) =>
+  async (page: Page): Promise<void> => {
+    await page.locator("button[aria-label=Settings]").click();
+    await page.locator("[data-slot=connection-toggle]").click();
+    await then?.(page);
+    await page.locator("[aria-label='Assistant settings'] button", { hasText: "Done" }).scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+  };
+
+/** Custom chosen, and an address written that is refused: plain http to a host that is not this machine. */
+const writeRefusedAddress = async (page: Page): Promise<void> => {
+  await page.locator("[data-slot=service-picker] button", { hasText: "Custom" }).click();
+  const field = page.locator("[data-slot=custom-service] input");
+  await field.fill("http://assistant.example.com/api/assistant");
+  await field.blur();
+};
+
 /** A job screen is ready when its section is drawn under the strip. */
 const job = (selector: string): string[] => [selector, "[data-slot=view-tabs]"];
 /** A job scenario lives on the setup view; the stub opens on Overview. */
@@ -154,6 +176,23 @@ const SCENARIOS: Scenario[] = [
   setup("job-deploy-refused", "[data-slot=action-consequence][data-blocked]"),
   setup("job-done", "[data-slot=links]"),
   { name: "settings", ready: ["[aria-label='Assistant settings']"], act: click("button[aria-label=Settings]") },
+  // Service connection: staging stamped in the letterhead; an address refused; another pool's sign-in.
+  {
+    name: "settings-connection",
+    ready: ["[data-slot=build-values]", "[data-slot=service-mark]"],
+    act: openConnection(),
+  },
+  {
+    name: "settings-connection-custom",
+    ready: ["[data-slot=custom-service] [role=alert]"],
+    act: openConnection(writeRefusedAddress),
+  },
+  {
+    name: "settings-connection-sign-in",
+    ready: ["[data-slot=sign-in-form]", "[data-slot=service-mark]"],
+    act: openConnection(click("[data-slot=sign-in-toggle]")),
+  },
+  { name: "overview-staging", ready: ["[data-slot=service-mark]", "[data-slot=tally]"] },
   { name: "confirm-reset", ready: ["[data-slot=alert-dialog-content]"], act: click("button[aria-label='Start over']") },
   { name: "overview-listening", ready: ["[data-slot=overview] [data-slot=tally-note]"] },
   { name: "overview-no-tags", ready: ["[data-slot=overview] [data-slot=tally-note]"] },
@@ -224,6 +263,8 @@ const SCENARIOS: Scenario[] = [
   },
   { name: "popup-out", page: "popup", ready: ["form input[autocomplete=username]"] },
   { name: "popup-in", page: "popup", ready: ["dl"] },
+  { name: "popup-in-staging", page: "popup", ready: ["dl", "[data-slot=service-mark]"] },
+  { name: "sign-in-custom-pool", ready: ["[data-slot=custom-sign-in]", "[data-slot=service-mark]"] },
 ];
 
 let site: Server;

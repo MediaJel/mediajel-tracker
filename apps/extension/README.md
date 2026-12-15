@@ -120,6 +120,25 @@ variables, and reads `FRICTIONLESS_CUSTOMTAG_URL`, the tag build's own name for 
 An unset `PLASMO_PUBLIC_*` used in `host_permissions` leaves a literal `$NAME/*` in the manifest,
 which Chrome refuses to load. CI fails the build on that rather than shipping it.
 
+### Changing them in one browser
+
+The service and the sign-in can also be changed in one browser without a rebuild: Settings →
+**Service connection**, folded at the foot. Choose Production, Staging or Local
+(`http://localhost:3011/api/assistant`, the only kind of address allowed plain `http://`), or write
+another address under Custom. Under **Sign-in**, set another user pool and app client. There is no
+region field: the Cognito library reads the region from the pool ID, the part before the
+underscore, so `PLASMO_PUBLIC_COGNITO_REGION` is not read at all.
+
+The browser keeps only what differs from the build, in extension storage, and every call and
+sign-in uses it; **Use this build's settings** puts the build's values back. Switching the service
+keeps the session. If the new service does not accept the pool's tokens, its first call ends the
+session and says so. A new pool or app client ends the session at once, because its tokens came
+from the old pool. The sign-in screen then names the pool in use and offers the build's own, which
+matters because Settings is out of reach until someone signs in.
+
+A choice outlives installing a newer build (the extension id is pinned), so while anything but
+production is in use, every letterhead carries a STAGING, LOCAL or CUSTOM stamp.
+
 ### Getting a build
 
 Every push that changes the extension, or a package it builds from, type checks, lints, tests and

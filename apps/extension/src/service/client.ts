@@ -7,6 +7,7 @@ import { TrackerStatus } from "@mediajel/assistant-core/tags";
 import { WidgetSession } from "@mediajel/assistant-core/types";
 
 import { SIGNED_OUT } from "~/auth/signed-out";
+import { currentConnection } from "~/store/connection";
 
 /**
  * MediaJel's assistant service, as the extension sees it.
@@ -118,8 +119,6 @@ const DEPLOY_TIMEOUT_MS = 60_000;
 /** The service gives each app ID 20 s against internal-service, all of them at once. */
 const ACTIVITY_TIMEOUT_MS = 30_000;
 
-export const apiUrl = (): string => (process.env.PLASMO_PUBLIC_WIDGET_API_URL || "").trim().replace(/\/+$/, "");
-
 /** An answer the service gave on purpose: its status and its own message. */
 export class ServiceError extends Error {
   constructor(
@@ -191,14 +190,15 @@ interface CallOptions {
   signal?: AbortSignal;
 }
 
-const serviceBase = (): string => {
-  const base = apiUrl();
-  if (!base) {
+/** The service this browser uses: the build's, unless Settings points it elsewhere. */
+const serviceBase = async (): Promise<string> => {
+  const { serviceUrl } = await currentConnection();
+  if (!serviceUrl) {
     throw new Error(
-      "This build has no assistant service URL (PLASMO_PUBLIC_WIDGET_API_URL), so it cannot reach the assistant service.",
+      "There is no assistant service URL to call. Choose a service in Settings, under Service connection.",
     );
   }
-  return base;
+  return serviceUrl;
 };
 
 /** The request, signed with a token fetched now — after the URL check, so a misbuild costs no refresh. */
@@ -231,7 +231,8 @@ const serviceError = (status: number, data: unknown): ServiceError => {
 };
 
 const call = async <T>(path: string, token: TokenSource, options: CallOptions = { method: "GET" }): Promise<T> => {
-  const response = await fetch(`${serviceBase()}${path}`, await requestInit(token, options));
+  const base = await serviceBase();
+  const response = await fetch(`${base}${path}`, await requestInit(token, options));
   const data = parseBody(await response.text());
   if (!response.ok) throw serviceError(response.status, data);
   return data as T;

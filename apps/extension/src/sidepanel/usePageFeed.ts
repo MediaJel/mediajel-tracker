@@ -28,6 +28,8 @@ interface FeedInputs {
   setVerifyRunErrors(errors: string[]): void;
   clearDeployError(): void;
   signedOut(reason: string): void;
+  /** Moves when Settings switches the service, so the activity is read from the new one. */
+  revision: number;
 }
 
 export interface PageFeed {
@@ -39,7 +41,13 @@ export interface PageFeed {
   simulation: SimulationState;
 }
 
-export const usePageFeed = ({ job, setVerifyRunErrors, clearDeployError, signedOut }: FeedInputs): PageFeed => {
+export const usePageFeed = ({
+  job,
+  setVerifyRunErrors,
+  clearDeployError,
+  signedOut,
+  revision,
+}: FeedInputs): PageFeed => {
   const { tabIdRef, screen, site, tags, settled, generation, setSession, applyTags, loadJob, bumpGeneration } = job;
   /** The latest ledger push, and how many times the ledger has had to be read again. */
   const [ledgerDelta, setLedgerDelta] = useState<EventsPush | null>(null);
@@ -69,7 +77,7 @@ export const usePageFeed = ({ job, setVerifyRunErrors, clearDeployError, signedO
   const active = screen === "job";
   usePushChannel({ tabIdRef, active, site, receive, onReconnect: reconnected });
 
-  const activity = useTagActivity({ active, tags, settled });
+  const activity = useTagActivity({ active, tags, settled, revision });
   const ledger = useWireEvents({ active, tabId: tabIdRef.current, site, delta: ledgerDelta, generation });
   const simulation = useSimulation({
     active,

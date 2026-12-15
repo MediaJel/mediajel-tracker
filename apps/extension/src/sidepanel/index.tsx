@@ -1,9 +1,11 @@
 import { ReactNode } from "react";
 
 import App from "~/ui/App";
+import { customSignInOf } from "~/lib/connection";
 import SignIn from "~/ui/SignIn";
 import JobsList from "~/ui/screens/JobsList";
 import { useTheme } from "~/ui/useTheme";
+import { ServiceMarkProvider } from "~/ui/serviceMark";
 import type { Screen } from "~/sidepanel/useJob";
 import { PanelState, usePanel } from "~/sidepanel/usePanel";
 
@@ -86,6 +88,7 @@ const job = (panel: PanelState): ReactNode =>
       onRemoveSimulation={panel.onRemoveSimulation}
       view={panel.view}
       onView={panel.onView}
+      connection={panel.connection}
     />
   ) : (
     opening()
@@ -100,6 +103,8 @@ const SCREENS: Record<Screen, (panel: PanelState) => ReactNode> = {
         challenge={panel.challenge}
         busy={panel.authBusy}
         error={panel.authError}
+        customSignIn={customSignInOf(panel.connection.state)}
+        onUseBuildSignIn={() => void panel.connection.resetSignIn()}
         onSignIn={panel.signIn}
         onAnswer={panel.answerChallenge}
       />
@@ -134,7 +139,7 @@ const SCREENS: Record<Screen, (panel: PanelState) => ReactNode> = {
 export const SidePanel = (): ReactNode => {
   const panel = usePanel();
   useTheme(panel.settings.theme);
-  return SCREENS[panel.screen](panel);
+  return <ServiceMarkProvider state={panel.connection.state}>{SCREENS[panel.screen](panel)}</ServiceMarkProvider>;
 };
 
 export default SidePanel;

@@ -11,6 +11,9 @@ export const AUTH_KEY = "auth";
 export const SETTINGS_KEY = "settings";
 export const JOBS_INDEX_KEY = "jobs/index";
 
+/** The services this browser was pointed at in Settings, over the build's own (`store/connection`). */
+export const CONNECTION_KEY = "connection";
+
 /** One job per site. The hostname is the identity — it is also the deploy target's name. */
 export const jobKey = (site: string): string => `jobs/${site}`;
 

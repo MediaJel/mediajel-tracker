@@ -1,6 +1,8 @@
 import { FormEvent, ReactNode, useId, useState } from "react";
 
 import type { AuthChallenge } from "~/auth/cognito";
+import type { Connection } from "~/lib/connection";
+import { Definitions } from "~/ui/components/Definitions";
 import { Letterhead } from "~/ui/components/Letterhead";
 import { Fine, Lede } from "~/ui/components/Section";
 import { Alert } from "~/ui/components/ui/alert";
@@ -17,10 +19,16 @@ import { Input } from "~/ui/components/ui/input";
  * Cognito without sending it, and nothing here stores it.
  */
 
+type SignInIds = Pick<Connection, "userPoolId" | "clientId">;
+
 interface SignInProps {
   challenge: AuthChallenge | null;
   busy: boolean;
   error: string;
+  /** The pool and app client Settings chose over the build's; null while sign-in is the build's own. */
+  customSignIn?: SignInIds | null;
+  /** Puts the build's own pool and app client back. */
+  onUseBuildSignIn?(): void;
   onSignIn(username: string, password: string): void;
   onAnswer(kind: AuthChallenge["kind"], answer: string): void;
 }
@@ -95,12 +103,44 @@ const Credentials = ({
   );
 };
 
+/**
+ * Signing in through a pool Settings chose, said where it matters, with the way back. A pool that
+ * turns out wrong ends the session, and Settings is out of reach until someone signs in, so this is
+ * the one place it can be undone from.
+ */
+const CustomSignIn = ({ ids, onReset }: { ids?: SignInIds | null; onReset?(): void }): ReactNode =>
+  ids ? (
+    <Alert tone="identity" role="status" data-slot="custom-sign-in">
+      <p>This browser signs in with the pool and app client set in Settings, not this build's.</p>
+      <Definitions
+        entries={[
+          ["User pool", <span className="font-mono">{ids.userPoolId}</span>],
+          ["App client", <span className="font-mono">{ids.clientId}</span>],
+        ]}
+        className="mb-0 grid-cols-[auto_1fr] text-sm [&_dd]:text-left [&_dd]:wrap-anywhere"
+      />
+      <p>
+        <Button type="button" variant="link" size="none" onClick={onReset}>
+          Use this build's sign-in
+        </Button>
+      </p>
+    </Alert>
+  ) : null;
+
 const buttonLabel = (busy: boolean, challenge: AuthChallenge | null): string => {
   if (busy) return "Signing in…";
   return challenge ? "Continue" : "Sign in";
 };
 
-const SignIn = ({ challenge, busy, error, onSignIn, onAnswer }: SignInProps): ReactNode => {
+const SignIn = ({
+  challenge,
+  busy,
+  error,
+  customSignIn,
+  onUseBuildSignIn,
+  onSignIn,
+  onAnswer,
+}: SignInProps): ReactNode => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [answer, setAnswer] = useState("");
@@ -117,6 +157,7 @@ const SignIn = ({ challenge, busy, error, onSignIn, onAnswer }: SignInProps): Re
       <Letterhead title="Integrations Assistant" />
 
       <Lede>{challenge ? challenge.label : INTRO}</Lede>
+      <CustomSignIn ids={customSignIn} onReset={onUseBuildSignIn} />
       {challenge ? (
         <ChallengeField challenge={challenge} answer={answer} onChange={setAnswer} />
       ) : (

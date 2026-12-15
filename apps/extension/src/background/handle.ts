@@ -25,6 +25,7 @@ import {
   readTagActivity,
 } from "~/service/client";
 import { clearSession, currentIdToken, readSession, writeSession } from "~/store/auth";
+import { currentConnection, readConnection, writeConnection } from "~/store/connection";
 import { advance, clearAllJobs, deleteJob, listJobs, openJob, peekJob, resetJob, updateJob } from "~/store/jobs";
 import { readSettings, writeSettings } from "~/store/settings";
 
@@ -214,10 +215,24 @@ export type Handler<K extends Request["type"]> = (
 ) => Promise<ResultOf[K]> | ResultOf[K];
 
 const signInWith: Handler<"auth/sign-in"> = async (request) => {
-  const result = await signIn(request.username.trim(), request.password);
+  const result = await signIn(await currentConnection(), request.username.trim(), request.password);
   if (!result.done) return authState(result.challenge);
   await writeSession(result.session);
   return authState();
+};
+
+/**
+ * Where this browser connects. Another pool or app client means the stored session is one the
+ * pool now in use never issued, so it ends here, and the panel is told so it can send the
+ * operator to sign in. A change of service keeps the session: the same pool's token goes with it.
+ */
+const saveConnection: Handler<"connection/write"> = async (request) => {
+  const hadSession = (await readSession()) !== null;
+  const { state, signInChanged } = await writeConnection(request.patch);
+  if (!signInChanged) return { state, signedOut: false };
+  forgetPending();
+  await clearSession();
+  return { state, signedOut: hadSession };
 };
 
 /**
@@ -377,6 +392,8 @@ const REQUESTS: { [K in Request["type"]]: Handler<K> } = {
   "auth/check-access": () => checkAccess(currentIdToken),
   "settings/read": () => readSettings(),
   "settings/write": (request) => writeSettings(request.patch),
+  "connection/read": () => readConnection(),
+  "connection/write": saveConnection,
   "job/open": openJobView,
   "job/list": () => listJobs(),
   "job/delete": async (request) => {

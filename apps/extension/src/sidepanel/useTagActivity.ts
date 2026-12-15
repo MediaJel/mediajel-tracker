@@ -71,9 +71,11 @@ interface Inputs {
   tags: TagRecord[];
   /** Whether the page has had its moment to load a tag. */
   settled: boolean;
+  /** Moves when Settings switches the service; readings from the old one are asked for again. */
+  revision: number;
 }
 
-export const useTagActivity = ({ active, tags, settled }: Inputs): TagActivityState => {
+export const useTagActivity = ({ active, tags, settled, revision }: Inputs): TagActivityState => {
   const [lookup, setLookup] = useState<Lookup>(NOTHING);
   const [attempt, setAttempt] = useState(0);
 
@@ -97,7 +99,7 @@ export const useTagActivity = ({ active, tags, settled }: Inputs): TagActivitySt
       if (request !== requestRef.current) return;
       setLookup(next);
     });
-  }, [active, wanted, attempt]);
+  }, [active, wanted, attempt, revision]);
 
   return {
     ...lookup,
