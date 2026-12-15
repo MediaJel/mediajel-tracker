@@ -180,7 +180,8 @@ simulation is never invisible; Settings lists every simulated tag in this browse
 **Service connection** closes Settings, folded, because almost nobody opens it: its row prints the
 service in use, by name and host, so the fold hides nothing. Open, the service is one press on a
 toggle track (Production, Staging, Local, Custom), with the address it calls printed in mono under
-it; Custom writes one in, judged once the field is left. Sign-in waits one fold further down, since
+it; Custom writes one in, judged once the field is left, and takes only MediaJel's hosts or this
+machine's, since every call carries the user's token. Sign-in waits one fold further down, since
 saving another pool signs you out, and says so on its button. While anything differs from the
 build, a hairline closes the section with *Use this build's settings* and what that restores.
 

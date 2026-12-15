@@ -96,6 +96,18 @@ describe("the rules a value must meet", () => {
     expect(serviceUrlProblem("https://user:secret@a.example/api/assistant")).toContain("Leave out");
   });
 
+  test("a service is MediaJel's, this machine's or the build's own, because every call carries the user's token", () => {
+    expect(serviceUrlProblem("https://external-service-pr-12.dmp.mediajel.ninja/api/assistant")).toBe("");
+    expect(serviceUrlProblem("https://cnna.io/api/assistant")).toBe("");
+    expect(serviceUrlProblem("https://assistant.example.com/api/assistant")).toContain("Use a MediaJel address");
+    expect(serviceUrlProblem("https://external-service.dmp.cnna.io.example.com/api/assistant")).toContain(
+      "Use a MediaJel address",
+    );
+    expect(serviceUrlProblem("https://othercnna.io/api/assistant")).toContain("Use a MediaJel address");
+    setBuild({ PLASMO_PUBLIC_WIDGET_API_URL: "https://assistant.example.com/api/assistant" });
+    expect(serviceUrlProblem("https://assistant.example.com/api/assistant")).toBe("");
+  });
+
   test("an address is kept the way it is called: lower-case host, no slash at the end", () => {
     expect(normalizeServiceUrl("  https://External-Service.DMP.mediajel.ninja/api/assistant/// ")).toBe(STAGING);
     expect(normalizeServiceUrl("http://localhost:3011/api/assistant/")).toBe(LOCAL);
@@ -200,6 +212,9 @@ describe("this browser's overrides", () => {
       "A user pool ID is a region",
     );
     await expect(writeConnection({ serviceUrl: "http://assistant.example.com/api" })).rejects.toThrow("Use https://");
+    await expect(writeConnection({ serviceUrl: "https://assistant.example.com/api/assistant" })).rejects.toThrow(
+      "Use a MediaJel address",
+    );
     expect((await readConnection()).overrides).toEqual({});
   });
 
@@ -276,6 +291,15 @@ describe("the client", () => {
     await writeConnection({ serviceUrl: STAGING });
     await checkAccess(token);
     expect(urls).toEqual([`${PRODUCTION}/health`, `${STAGING}/health`]);
+  });
+
+  test("never sends the token to a host Settings refuses, even one already in storage", async () => {
+    await new Storage({ area: "local" }).set(CONNECTION_KEY, {
+      serviceUrl: "https://assistant.example.com/api/assistant",
+    });
+    const urls = record();
+    await checkAccess(token);
+    expect(urls).toEqual([`${PRODUCTION}/health`]);
   });
 
   test("with no service anywhere, says so instead of calling", async () => {

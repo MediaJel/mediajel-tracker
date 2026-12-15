@@ -4,8 +4,8 @@
  *
  * A build carries one of each, the PLASMO_PUBLIC_* values it was made with. Settings can point one
  * browser somewhere else without a rebuild: staging while a change is tried there, a service
- * running on this machine, or any other address. The build's values stay the defaults. An override
- * is kept per browser, and putting the build's value back is one press.
+ * running on this machine, or another address under MediaJel's domains. The build's values stay the
+ * defaults. An override is kept per browser, and putting the build's value back is one press.
  *
  * Pure: no storage and no `chrome`, so the panel and the background apply the same rules.
  */
@@ -82,13 +82,33 @@ const parsed = (value: string): URL | null => {
 const secureEnough = (url: URL): boolean =>
   url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
 
+const hasExtras = (url: URL): boolean => Boolean(url.username || url.password || url.search || url.hash);
+
+/** The domains MediaJel's assistant service runs under: production's and staging's. */
+const SERVICE_DOMAINS = ["cnna.io", "mediajel.ninja"];
+
+const underServiceDomain = (hostname: string): boolean =>
+  SERVICE_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+
+/**
+ * Whether a host may be sent the signed-in user's ID token, which every call to the service
+ * carries. The token comes from the dashboard's own user pool, so only MediaJel's domains, this
+ * machine and the build's own host qualify: whoever ran any other address typed here would be
+ * handed a working MediaJel sign-in.
+ */
+const trusted = (url: URL): boolean =>
+  LOCAL_HOSTS.has(url.hostname) ||
+  underServiceDomain(url.hostname) ||
+  url.host === parsed(buildConnection().serviceUrl)?.host;
+
 /** Why an address cannot be the assistant service, or "" when it can. */
 export const serviceUrlProblem = (input: string): string => {
   const url = parsed(input.trim());
   if (!url) return "Write the whole address, starting with https://.";
   if (!secureEnough(url)) return "Use https://. Only a service on this machine (localhost) can use http://.";
-  if (url.username || url.password || url.search || url.hash) {
-    return "Leave out any user name, password, ? or # part: the address ends at the service's path.";
+  if (hasExtras(url)) return "Leave out any user name, password, ? or # part: the address ends at the service's path.";
+  if (!trusted(url)) {
+    return "Use a MediaJel address, under cnna.io or mediajel.ninja, or one on this machine (localhost). Every call carries your sign-in, so no other host is allowed.";
   }
   return "";
 };
