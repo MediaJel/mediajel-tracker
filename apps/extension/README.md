@@ -124,7 +124,7 @@ which Chrome refuses to load. CI fails the build on that rather than shipping it
 
 The service and the sign-in can also be changed in one browser without a rebuild: Settings →
 **Service connection**, folded at the foot. Choose Production, Staging or Local
-(`http://localhost:3011/api/assistant`, the only kind of address allowed plain `http://`), or write
+(`http://localhost:3001/api/assistant`, the only kind of address allowed plain `http://`), or write
 another address under Custom. Custom takes only a host under `cnna.io` or `mediajel.ninja`, this
 machine, or the build's own host: every call carries the signed-in user's ID token, which also
 signs in to the dashboard. Under **Sign-in**, set another user pool and app client. There is no
@@ -156,7 +156,7 @@ the build cannot sign in at all.
 ```sh
 nvm use                                 # Node 22 — see below; the repo root carries an .nvmrc
 bun install
-cp .env.example .env.development        # production values; a local service is http://localhost:3011/api/assistant
+cp .env.example .env.development        # production values; a local service is http://localhost:3001/api/assistant
 bun run dev                             # then load dist/chrome-mv3-dev at chrome://extensions
 ```
 

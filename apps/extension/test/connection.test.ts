@@ -37,7 +37,7 @@ import { clearExtensionStorage } from "./setup";
 
 const PRODUCTION = "https://external-service.dmp.cnna.io/api/assistant";
 const STAGING = "https://external-service.dmp.mediajel.ninja/api/assistant";
-const LOCAL = "http://localhost:3011/api/assistant";
+const LOCAL = "http://localhost:3001/api/assistant";
 const POOL = "us-east-1_vilv2LvwU";
 const CLIENT = "6g7p5mp970gbs3dsfujmg6q2c5";
 const OTHER_POOL = "us-east-2_Q7bNwLx4e";
@@ -83,7 +83,7 @@ describe("the rules a value must meet", () => {
   test("a service is https, or plain http only on this machine", () => {
     expect(serviceUrlProblem(STAGING)).toBe("");
     expect(serviceUrlProblem(LOCAL)).toBe("");
-    expect(serviceUrlProblem("http://127.0.0.1:3011/api/assistant")).toBe("");
+    expect(serviceUrlProblem("http://127.0.0.1:3001/api/assistant")).toBe("");
     expect(serviceUrlProblem("http://assistant.example.com/api/assistant")).toContain("Use https://");
     expect(serviceUrlProblem("ftp://assistant.example.com/api/assistant")).toContain("Use https://");
   });
@@ -110,7 +110,7 @@ describe("the rules a value must meet", () => {
 
   test("an address is kept the way it is called: lower-case host, no slash at the end", () => {
     expect(normalizeServiceUrl("  https://External-Service.DMP.mediajel.ninja/api/assistant/// ")).toBe(STAGING);
-    expect(normalizeServiceUrl("http://localhost:3011/api/assistant/")).toBe(LOCAL);
+    expect(normalizeServiceUrl("http://localhost:3001/api/assistant/")).toBe(LOCAL);
   });
 
   test("a user pool ID is the shape the Cognito library accepts, and its region is what comes before the underscore", () => {

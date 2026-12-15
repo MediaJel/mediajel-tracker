@@ -43,7 +43,7 @@ interface KnownService {
 export const SERVICES: readonly KnownService[] = [
   { name: "production", label: "Production", url: "https://external-service.dmp.cnna.io/api/assistant" },
   { name: "staging", label: "Staging", url: "https://external-service.dmp.mediajel.ninja/api/assistant" },
-  { name: "local", label: "Local", url: "http://localhost:3011/api/assistant" },
+  { name: "local", label: "Local", url: "http://localhost:3001/api/assistant" },
 ];
 
 export const FIELDS: readonly ConnectionField[] = ["serviceUrl", "userPoolId", "clientId"];
