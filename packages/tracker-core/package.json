@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Core Snowplow tracking, page-event sources, and utilities shared across the MediaJel tracker.",
   "private": true,
-  "license": "ISC",
+  "license": "MIT",
   "source": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",

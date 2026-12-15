@@ -554,3 +554,7 @@ collector with a scheme, and the `e2e-signals` gate runs every spec on both vers
 [React 18](https://react.dev) (training site) · [Snowplow](https://snowplow.io) +
 [Snowplow Micro](https://docs.snowplow.io/docs/testing-debugging/snowplow-micro/) ·
 [Docker](https://www.docker.com) · TypeScript · ESLint.
+
+## License
+
+MediaJel Tracker is available under the [MIT License](LICENSE).

@@ -28,7 +28,7 @@
     "url": "git+https://github.com/MediaJel/mediajel-tracker.git"
   },
   "author": "Pacholo Amit",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/MediaJel/mediajel-tracker/issues"
   },

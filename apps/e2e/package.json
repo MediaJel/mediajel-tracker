@@ -4,7 +4,7 @@
   "description": "End-to-end proof that a built tag delivers its signals to a real Snowplow pipeline.",
   "private": true,
   "type": "module",
-  "license": "ISC",
+  "license": "MIT",
   "//e2e": "Needs a built tag (turbo's `e2e` task dependsOn mediajel-tracker#build) and Snowplow Micro on :9090 (`bun run micro:up` at the repo root). The rig serves everything on one origin; see rig/server.ts.",
   "scripts": {
     "e2e": "playwright test",
