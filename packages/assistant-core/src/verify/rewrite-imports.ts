@@ -7,6 +7,12 @@
  * This is also the deploy gate's parser: a file that cannot be rewritten and parsed here is
  * a file that must never reach the frictionless repo, where a syntax error freezes every
  * future tag deploy.
+ *
+ * The assistant service (amplication-nestjs-microservices' external-service) keeps its own copy
+ * of everything below this comment, differing only in which names it exports, in
+ * `features/integrations-assistant/services/rewrite-imports.ts`, and parse-checks a tag with it
+ * before committing. Nothing checks that the two agree. The allowlist is the deploy gate's
+ * security boundary, so change both repos together.
  */
 
 /** The only specifiers a generated tag may import, and the names each one exports. */

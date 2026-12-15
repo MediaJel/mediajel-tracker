@@ -3,6 +3,11 @@ import { z } from "zod";
 /**
  * The model's output contract. Strict-output friendly: `.nullable()` everywhere optionality
  * is meant — OpenAI's strict mode requires every key to be present.
+ *
+ * The assistant service (amplication-nestjs-microservices' external-service) produces this and
+ * keeps its own copy, in `features/integrations-assistant/dto/generate.dto.ts`; the extension
+ * parses the service's answer with this one. Nothing checks that the two agree, so change both
+ * repos together, or a generate that succeeds on the service fails to parse in the panel.
  */
 
 export const GenerationSchema = z.object({
