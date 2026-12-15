@@ -11,11 +11,6 @@ import type {
 } from "@mediajel/assistant-core/wire/types";
 
 import {
-  renderBlock,
-  versionOf,
-} from "../../assistant-api/src/features/integrations-assistant/services/overrides-block";
-
-import {
   Launched,
   askBackground,
   currentWorker,
@@ -37,6 +32,7 @@ import {
   serveStatic,
   startCollectorStub,
 } from "./servers";
+import { EDIT, EDITED_APP, EDIT_BLOCK, EDIT_VERSION } from "./service-block";
 
 /**
  * Two local pages carrying the production tag build, and what the extension makes of each.
@@ -250,13 +246,11 @@ test("blank.html: a simulated tag loads on the page, is heard sending, reaches t
 
 /**
  * An edit tried on a tag with the page's own overrides in place: the block the assistant service
- * renders — rendered here by the service's own code — reaches the production tag through its app-id
- * file, and the tag runs with the edit and with the page's overrides both. The harness has no
- * assistant service, so the simulation is written to the extension's storage and the worker
- * restarted to read it, as a browser restart would.
+ * renders — recorded from the service's own code in service-block.ts — reaches the production tag
+ * through its app-id file, and the tag runs with the edit and with the page's overrides both. The
+ * harness has no assistant service, so the simulation is written to the extension's storage and the
+ * worker restarted to read it, as a browser restart would.
  */
-const EDITED_APP = "e2e-edit";
-const EDIT = { "s2.pv": "e2e-edited-nexxen" };
 
 /** The tag's latest record event — the ledger also holds the one from before the edit was tried. */
 const editedRecord = (ledger: TabLedger | null): CollectorEvent | undefined =>
@@ -282,7 +276,7 @@ test("edit.html: a tried edit reaches the production tag through its app-id file
     enabled: true,
     install: null,
     tried: {
-      [EDITED_APP]: { edits: EDIT, block: renderBlock(EDITED_APP, EDIT), version: versionOf(EDITED_APP, EDIT) },
+      [EDITED_APP]: { edits: EDIT, block: EDIT_BLOCK, version: EDIT_VERSION },
     },
     updatedAt: Date.now(),
   };

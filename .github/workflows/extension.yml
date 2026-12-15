@@ -125,6 +125,43 @@ jobs:
           done
           exit 1
 
+      # The import allowlist the deploy gate enforces and the schema the model answers in exist twice:
+      # in packages/assistant-core, which the extension verifies and parses with, and in the assistant
+      # service (amplication-nestjs-microservices' external-service), which cannot import it. The
+      # server-contract test compares them; here it compares with the service's master, which is what
+      # production runs. That repo is private, so this needs a token that can read its contents, as
+      # the repository secret AMPLICATION_READ_TOKEN. Without one the step says so and passes, as the
+      # comparison did before it moved here: it then ran only on a machine with both checkouts.
+      - name: Compare with the assistant service's copies
+        env:
+          AMPLICATION_READ_TOKEN: ${{ secrets.AMPLICATION_READ_TOKEN }}
+        run: |
+          if [ -z "$AMPLICATION_READ_TOKEN" ]; then
+            echo "::warning title=Service contract not compared::Add the repository secret AMPLICATION_READ_TOKEN (read access to the contents of MediaJel/amplication-nestjs-microservices) so this build compares the extension's import allowlist and output schema with the deployed service's."
+            exit 0
+          fi
+          copy="$RUNNER_TEMP/amplication"
+          service=apps/external-service/src/features/integrations-assistant
+          for file in services/rewrite-imports.ts dto/generate.dto.ts; do
+            mkdir -p "$copy/$service/$(dirname "$file")"
+            curl -fsSL --retry 3 \
+              -H "Authorization: Bearer $AMPLICATION_READ_TOKEN" \
+              -H "Accept: application/vnd.github.raw+json" \
+              -o "$copy/$service/$file" \
+              "https://api.github.com/repos/MediaJel/amplication-nestjs-microservices/contents/$service/$file?ref=master"
+          done
+          cd packages/assistant-core
+          # Retried on a stall only, for the same reason as the step above.
+          for attempt in 1 2 3 4; do
+            code=0
+            AMPLICATION_REPO="$copy" timeout --kill-after=10s 2m bun test --preload ./test/setup.ts test/server-contract.test.ts || code=$?
+            case "$code" in
+              124|137) echo "::warning title=bun test stalled::Attempt $attempt of 4 stalled and was stopped (oven-sh/bun#31653)." ;;
+              *) exit "$code" ;;
+            esac
+          done
+          exit 1
+
       - name: Build and package
         run: bun x turbo run build --filter=@mediajel/extension
 
