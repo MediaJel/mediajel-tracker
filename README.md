@@ -1,22 +1,43 @@
-<h1 align="center"><strong>Mediajel universal tracker</strong></h1>
+<div align="center">
+  <img src="docs/images/social-preview.png" alt="MediaJel Universal Tracker — privacy-conscious event collection and attribution" width="100%" />
 
-<div align="center"><img src="https://github.com/MediaJel/mediajel-tracker/raw/staging/public/logo.png"width="200" height="200" /></div>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0ea5e9?style=flat-square" alt="MIT license" /></a>
+    <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-1.3.8-111827?style=flat-square&logo=bun" alt="Bun 1.3.8" /></a>
+    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-monorepo-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript monorepo" /></a>
+    <a href="https://snowplow.io"><img src="https://img.shields.io/badge/Snowplow-Micro_validated-6638b8?style=flat-square" alt="Snowplow Micro validated" /></a>
+  </p>
 
-<p align="center">
-  A <a href="https://bun.sh">Bun</a> + <a href="https://turbo.build/repo">Turborepo</a> monorepo
-  housing the MediaJel universal tracking <strong>tag</strong> and an interactive
-  <strong>training site</strong> that grades real events against a local Snowplow Micro pipeline.
-</p>
+  <p><strong>One tag. Every critical customer signal. Privacy built in from the first line.</strong><br />
+  Universal e-commerce tracking with 40+ integrations and a hands-on training environment powered by a real Snowplow pipeline.</p>
+
+  <p>
+    <a href="#demo">🎬 Interactive demo</a> ·
+    <a href="#getting-started">🚀 Quickstart</a> ·
+    <a href="#tag-parameters">🏷️ Tag reference</a> ·
+    <a href="#privacy--compliance">🛡️ Privacy architecture</a>
+  </p>
+</div>
 
 ---
 
+<table>
+  <tr>
+    <td width="33%"><strong>🧩 One tag, 40+ platforms</strong><br />Page views, carts, transactions, sign-ups, impressions, and audience segments through one query-string-configured script.</td>
+    <td width="33%"><strong>🧪 A real local test pipeline</strong><br />Interactive lessons execute the actual tracker and grade events against Snowplow Micro and Iglu schemas.</td>
+    <td width="33%"><strong>🛡️ Privacy before collection</strong><br />GPC and DNT opt-outs stop network activity and storage before tracking begins, with end-to-end signal tests.</td>
+  </tr>
+</table>
+
 ## Demo
 
-The interactive trainer runs real tracker code and validates the resulting events against Snowplow Micro.
+> **Real code. Real collector. Real validation.** The interactive trainer runs the locally built tracker inside a sandboxed site and checks the resulting events against Snowplow Micro.
 
-![MediaJel Integrations training environment](docs/images/integrations-training.png)
+<a href="docs/images/snowplow-micro-demo.webm">
+  <img src="docs/images/integrations-training.png" alt="MediaJel Integrations interactive training environment" width="100%" />
+</a>
 
-**[Watch the 17-second lesson demo](docs/images/snowplow-micro-demo.webm)** — add the tracker, run the lesson, and pass all three event checks.
+**[▶ Watch the 17-second lesson demo](docs/images/snowplow-micro-demo.webm)** — add the tracker, run the lesson, and pass all three event checks.
 
 ## Table of contents
 
@@ -567,3 +588,8 @@ collector with a scheme, and the `e2e-signals` gate runs every spec on both vers
 ## License
 
 MediaJel Tracker is available under the [MIT License](LICENSE).
+
+---
+
+<p align="center"><strong>More from MediaJel Engineering</strong><br />
+<a href="https://github.com/MediaJel/ad-reporting-widgets">Reporting Widgets</a> · <a href="https://github.com/MediaJel/ai-pr-review">AI PR Review</a> · <a href="https://mediajel.github.io/med-relations/">Engineering Notes</a></p>
