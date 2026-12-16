@@ -592,4 +592,4 @@ MediaJel Tracker is available under the [MIT License](LICENSE).
 ---
 
 <p align="center"><strong>More from MediaJel Engineering</strong><br />
-<a href="https://github.com/MediaJel/ad-reporting-widgets">Reporting Widgets</a> · <a href="https://github.com/MediaJel/ai-pr-review">AI PR Review</a> · <a href="https://mediajel.github.io/med-relations/">Engineering Notes</a></p>
+<a href="https://github.com/MediaJel/ad-reporting-widgets">Reporting Widgets</a> · <a href="https://github.com/MediaJel/ai-pr-review">AI PR Review</a> · <a href="https://mediajel.github.io/med-relations/">Engineering Notes</a> · <a href="https://mediajel.github.io/channel-partner-landing/">For agencies &amp; partners</a></p>
