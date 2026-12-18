@@ -1,5 +1,5 @@
 import { TransactionEvent, CartEvent, SignupParams } from "./snowplow/types";
-import { QueryStringContext, RegisterThirdPartyTagsInput, retailIdentifier } from "./types";
+import { RegisterThirdPartyTagsInput, retailIdentifier, WindowOverrides } from "./types";
 
 export {};
 
@@ -33,7 +33,7 @@ declare global {
     removeFromCart: (input: CartEvent) => void;
     registerThirdPartyTags: (input: RegisterThirdPartyTagsInput) => void;
     parseRetailId: (retail: retailIdentifier) => void;
-    overrides: QueryStringContext;
+    overrides?: WindowOverrides; // set by the page or the tag's app-ids file; read by utils/overrides.ts
     cnnaSegments?: unknown; // we only assign this (segments extension); never read it back
 
     // --- External / client / third-party globals: optional, so every access must be guarded ---
