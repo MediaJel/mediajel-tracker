@@ -138,8 +138,21 @@ jobs:
           version: latest
       - run:
           name: Sync to S3
+          # Hashed chunks (name.<hash>.js) never change once built: let browsers
+          # cache them for a year. Old chunks stay in the bucket (no --delete), so
+          # a browser still holding an older index.js can load what it refers to.
+          # index.js keeps its name between releases: cache it for 1 hour so a
+          # fix reaches every browser within the hour. Upload it last.
+          # Fewer browser requests = lower CloudFront request charges
+          # (MediaJel/k8s-infra#228).
           command: |
-            aws s3 sync apps/tracker/dist/ s3://mediajel-tracker-staging
+            aws s3 sync apps/tracker/dist/ s3://mediajel-tracker-staging \
+              --exclude "index.js" --exclude "index.js.map" \
+              --cache-control "public, max-age=31536000, immutable"
+            aws s3 cp apps/tracker/dist/index.js.map s3://mediajel-tracker-staging/index.js.map \
+              --cache-control "public, max-age=3600"
+            aws s3 cp apps/tracker/dist/index.js s3://mediajel-tracker-staging/index.js \
+              --cache-control "public, max-age=3600"
       - run:
           name: Invalidate CloudFront
           command: |
@@ -161,8 +174,21 @@ jobs:
           version: latest
       - run:
           name: Sync to S3
+          # Hashed chunks (name.<hash>.js) never change once built: let browsers
+          # cache them for a year. Old chunks stay in the bucket (no --delete), so
+          # a browser still holding an older index.js can load what it refers to.
+          # index.js keeps its name between releases: cache it for 1 hour so a
+          # fix reaches every browser within the hour. Upload it last.
+          # Fewer browser requests = lower CloudFront request charges
+          # (MediaJel/k8s-infra#228).
           command: |
-            aws s3 sync apps/tracker/dist/ s3://mediajel-tracker-production
+            aws s3 sync apps/tracker/dist/ s3://mediajel-tracker-production \
+              --exclude "index.js" --exclude "index.js.map" \
+              --cache-control "public, max-age=31536000, immutable"
+            aws s3 cp apps/tracker/dist/index.js.map s3://mediajel-tracker-production/index.js.map \
+              --cache-control "public, max-age=3600"
+            aws s3 cp apps/tracker/dist/index.js s3://mediajel-tracker-production/index.js \
+              --cache-control "public, max-age=3600"
       - run:
           name: Invalidate CloudFront
           command: |
@@ -191,6 +217,18 @@ jobs:
           name: Invalidate CloudFront
           command: |
             aws cloudfront create-invalidation --distribution-id ELFZ8CP0408WK --paths "/*"
+      - run:
+          name: Invalidate CloudFront
+          command: |
+            aws cloudfront create-invalidation --distribution-id E2SDX576SDVLAI --paths "/*"
+      - run:
+          name: Invalidate CloudFront
+          command: |
+            aws cloudfront create-invalidation --distribution-id E3F6P99HUYTQWM --paths "/*"
+      - run:
+          name: Invalidate CloudFront
+          command: |
+            aws cloudfront create-invalidation --distribution-id E3DRI5FVUWHO7F --paths "/*"
       - run:
           name: Run Tracker
           command: bun x turbo run generate-environments --filter=mediajel-tracker
